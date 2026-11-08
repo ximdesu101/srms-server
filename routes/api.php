@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\DocumentRequestController as AdminDocumentRequest
 use App\Http\Controllers\Admin\DocumentSubmissionController;
 use App\Http\Controllers\Admin\NotificationController as AdminNotificationController;
 use App\Http\Controllers\Admin\ReportController;
+use App\Http\Controllers\Admin\FormCardController;
 use App\Http\Controllers\Admin\SchoolFormTemplateController;
 use App\Http\Controllers\Admin\SubmissionRequestController as AdminSubmissionRequestController;
 use App\Http\Controllers\Admin\TeacherController;
@@ -89,6 +90,16 @@ Route::prefix('admin/admin-forms')->middleware('auth:admin,staff')->group(functi
     Route::delete('/{formCode}/templates/{id}', [SchoolFormTemplateController::class, 'destroy']);
     Route::get('/{formCode}/template/download', [SchoolFormTemplateController::class, 'download']);
     Route::get('/{formCode}/template/preview', [SchoolFormTemplateController::class, 'preview']);
+});
+
+// Dynamic form cards (CRUD for School Forms & Administrative Forms cards)
+// Read access: admin + staff; write/delete access: admin only
+Route::prefix('admin/form-cards')->group(function () {
+    Route::get('/', [FormCardController::class, 'index'])->middleware('auth:admin,staff');
+    Route::post('/', [FormCardController::class, 'store'])->middleware('auth:admin');
+    Route::put('/{id}', [FormCardController::class, 'update'])->middleware('auth:admin');
+    Route::get('/{id}/deletion-check', [FormCardController::class, 'deletionCheck'])->middleware('auth:admin');
+    Route::delete('/{id}', [FormCardController::class, 'destroy'])->middleware('auth:admin');
 });
 
 // Admin submission requests

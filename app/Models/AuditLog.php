@@ -81,6 +81,11 @@ class AuditLog extends Model
     public const ACT_FORM_ACTIVATED   = 'school_form.activated';
     public const ACT_FORM_DELETED     = 'school_form.deleted';
 
+    // Form cards (dynamic card management)
+    public const ACT_FORM_CARD_CREATED = 'form_card.created';
+    public const ACT_FORM_CARD_UPDATED = 'form_card.updated';
+    public const ACT_FORM_CARD_DELETED = 'form_card.deleted';
+
     // ── Statuses ─────────────────────────────────────────────────────────────
     public const STATUS_SUCCESS = 'success';
     public const STATUS_FAILED  = 'failed';
