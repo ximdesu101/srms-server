@@ -135,17 +135,18 @@ class DocumentSubmissionController extends Controller
 
             $teacher = $documentSubmission->teacher;
             $sr = $documentSubmission->submissionRequest;
+            $documentName = $sr?->document_name ?? $documentSubmission->document_name ?? 'Document';
             if ($teacher) {
                 NotificationService::notify(
                     $teacher,
                     Notification::TYPE_DOCUMENT_APPROVED,
                     'Document Approved',
-                    "Your {$sr->document_name} submission has been reviewed and approved.",
+                    "Your {$documentName} submission has been reviewed and approved.",
                     [
                         'submission_id' => $documentSubmission->id,
-                        'request_id' => $sr->id,
-                        'request_code' => $sr->request_code,
-                        'document_name' => $sr->document_name,
+                        'request_id' => $sr?->id,
+                        'request_code' => $sr?->request_code,
+                        'document_name' => $documentName,
                         'link' => '/submission-requests',
                     ]
                 );
@@ -160,6 +161,40 @@ class DocumentSubmissionController extends Controller
 
         return response()->json([
             'message' => 'Document approved successfully.',
+            'submission' => $this->formatSubmission($documentSubmission, true),
+        ]);
+    }
+
+    public function markUnderReview(Request $request, DocumentSubmission $documentSubmission): JsonResponse
+    {
+        if (! in_array($documentSubmission->status, [
+            DocumentSubmission::STATUS_SUBMITTED,
+            DocumentSubmission::STATUS_RESUBMITTED,
+        ], true)) {
+            return response()->json([
+                'message' => 'This submission cannot be marked as under review in its current status.',
+            ], 422);
+        }
+
+        $admin = $this->actor($request);
+
+        $documentSubmission->update([
+            'status' => DocumentSubmission::STATUS_UNDER_REVIEW,
+            'admin_id' => $admin->id,
+            'reviewed_at' => now(),
+        ]);
+
+        $latestVersion = DocumentSubmissionVersion::where('document_submission_id', $documentSubmission->id)
+            ->orderByDesc('version_number')
+            ->first();
+        if ($latestVersion) {
+            $latestVersion->update(['status' => DocumentSubmission::STATUS_UNDER_REVIEW]);
+        }
+
+        $documentSubmission->load(['teacher', 'submissionRequest', 'versions']);
+
+        return response()->json([
+            'message' => 'Document marked as under review.',
             'submission' => $this->formatSubmission($documentSubmission, true),
         ]);
     }
@@ -211,17 +246,18 @@ class DocumentSubmissionController extends Controller
 
             $teacher = $documentSubmission->teacher;
             $sr = $documentSubmission->submissionRequest;
+            $documentName = $sr?->document_name ?? $documentSubmission->document_name ?? 'Document';
             if ($teacher) {
                 NotificationService::notify(
                     $teacher,
                     Notification::TYPE_REVISION_REQUIRED,
                     'Revision Required',
-                    "Your {$sr->document_name} submission requires revision.",
+                    "Your {$documentName} submission requires revision.",
                     [
                         'submission_id' => $documentSubmission->id,
-                        'request_id' => $sr->id,
-                        'request_code' => $sr->request_code,
-                        'document_name' => $sr->document_name,
+                        'request_id' => $sr?->id,
+                        'request_code' => $sr?->request_code,
+                        'document_name' => $documentName,
                         'revision_note' => $note,
                         'link' => '/submission-requests',
                     ]
@@ -277,8 +313,8 @@ class DocumentSubmissionController extends Controller
             ] : null,
             'request_id' => $sr?->id,
             'request_code' => $sr?->request_code,
-            'document_code' => $sr?->document_code,
-            'document_name' => $sr?->document_name,
+            'document_code' => $sr?->document_code ?? $item->document_code,
+            'document_name' => $sr?->document_name ?? $item->document_name,
             'original_name' => $item->original_name,
             'file_url' => $item->file_path
                 ? asset('storage/' . ltrim($item->file_path, '/'))

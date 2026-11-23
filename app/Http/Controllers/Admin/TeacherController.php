@@ -29,25 +29,40 @@ class TeacherController extends Controller
     ];
 
     private const CLASS_ADVISORIES = ['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6'];
-
     private const SUFFIXES = ['none', 'Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
+    private const SEXES = ['Male', 'Female'];
 
     public function store(Request $request, ActivationCodeService $activationCodes): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'teacherId'         => 'required|string|max:50|unique:teachers,teacher_id',
-            'firstName'         => 'required|string|max:100',
-            'middleName'        => 'nullable|string|max:100',
-            'lastName'          => 'required|string|max:100',
-            'suffix'            => 'nullable|in:' . implode(',', self::SUFFIXES),
-            'username'          => 'required|string|max:50|unique:teachers,username',
-            'position'          => 'required|in:' . implode(',', self::POSITIONS),
-            'classAdvisory'     => 'required|in:' . implode(',', self::CLASS_ADVISORIES),
-            'region'            => 'required|string|max:150',
-            'province'          => 'required|string|max:150',
-            'cityMunicipality'  => 'required|string|max:150',
-            'barangay'          => 'required|string|max:150',
-            'contactNumber'     => ['required', 'string', 'max:20', 'regex:/^[\d\s\+\-\(\)]+$/'],
+            'teacherId'           => 'required|string|max:50|unique:teachers,teacher_id',
+            'firstName'           => 'required|string|max:100',
+            'middleName'          => 'nullable|string|max:100',
+            'lastName'            => 'required|string|max:100',
+            'suffix'              => 'nullable|in:' . implode(',', self::SUFFIXES),
+            'sex'                 => 'nullable|in:' . implode(',', self::SEXES),
+            'religion'            => 'nullable|string|max:150',
+            'ethnicGroup'         => 'nullable|string|max:150',
+
+            'tin'                 => 'nullable|string|max:50',
+            'fundSource'          => 'nullable|string|max:150',
+            'position'            => 'required|in:' . implode(',', self::POSITIONS),
+            'natureOfAppointment' => 'nullable|string|max:150',
+            'hiringArrangement'   => 'nullable|string|max:150',
+            'itemStatus'          => 'nullable|string|max:150',
+
+            'degreeFinished'      => 'nullable|string|max:255',
+            'minor'               => 'nullable|string|max:255',
+            'postGraduate'        => 'nullable|string|max:255',
+            'prcSpecialization'   => 'nullable|string|max:255',
+
+            'classAdvisory'       => 'required|in:' . implode(',', self::CLASS_ADVISORIES),
+            'region'              => 'required|string|max:150',
+            'province'            => 'required|string|max:150',
+            'cityMunicipality'    => 'required|string|max:150',
+            'barangay'            => 'required|string|max:150',
+            'contactNumber'       => ['required', 'string', 'max:20', 'regex:/^[\d\s\+\-\(\)]+$/'],
+            'username'            => 'required|string|max:50|unique:teachers,username',
         ], [
             'contactNumber.regex' => 'Contact number may only contain digits, spaces, +, -, and parentheses.',
         ]);
@@ -62,20 +77,32 @@ class TeacherController extends Controller
         $data = $validator->validated();
 
         $teacher = Teacher::create([
-            'teacher_id'         => $data['teacherId'],
-            'first_name'         => $data['firstName'],
-            'middle_name'        => $data['middleName'] ?? null,
-            'last_name'          => $data['lastName'],
-            'suffix'             => ($data['suffix'] ?? 'none') === 'none' ? null : $data['suffix'],
-            'username'           => $data['username'],
-            'position'           => $data['position'],
-            'class_advisory'     => $data['classAdvisory'],
-            'region'             => $data['region'],
-            'province'           => $data['province'] ?? null,
-            'city_municipality'  => $data['cityMunicipality'],
-            'barangay'           => $data['barangay'],
-            'contact_number'     => $data['contactNumber'],
-            'status'             => 'pending',
+            'teacher_id'            => $data['teacherId'],
+            'tin'                   => $data['tin'] ?? null,
+            'first_name'            => $data['firstName'],
+            'middle_name'           => $data['middleName'] ?? null,
+            'last_name'             => $data['lastName'],
+            'suffix'                => ($data['suffix'] ?? 'none') === 'none' ? null : $data['suffix'],
+            'sex'                   => $data['sex'] ?? null,
+            'religion'              => $data['religion'] ?? null,
+            'ethnic_group'          => $data['ethnicGroup'] ?? null,
+            'fund_source'           => $data['fundSource'] ?? null,
+            'position'              => $data['position'],
+            'nature_of_appointment' => $data['natureOfAppointment'] ?? null,
+            'hiring_arrangement'    => $data['hiringArrangement'] ?? null,
+            'item_status'           => $data['itemStatus'] ?? null,
+            'degree_finished'       => $data['degreeFinished'] ?? null,
+            'minor'                 => $data['minor'] ?? null,
+            'post_graduate'         => $data['postGraduate'] ?? null,
+            'prc_specialization'    => $data['prcSpecialization'] ?? null,
+            'class_advisory'        => $data['classAdvisory'],
+            'region'                => $data['region'],
+            'province'              => $data['province'] ?? null,
+            'city_municipality'     => $data['cityMunicipality'],
+            'barangay'              => $data['barangay'],
+            'contact_number'        => $data['contactNumber'],
+            'username'              => $data['username'],
+            'status'                => 'pending',
         ]);
 
         $activationCode = $activationCodes->generateFor($teacher->id);
@@ -92,23 +119,7 @@ class TeacherController extends Controller
 
         return response()->json([
             'message' => 'Teacher account created successfully',
-            'teacher' => [
-                'id'                 => $teacher->id,
-                'teacher_id'         => $teacher->teacher_id,
-                'first_name'         => $teacher->first_name,
-                'middle_name'        => $teacher->middle_name,
-                'last_name'          => $teacher->last_name,
-                'suffix'             => $teacher->suffix,
-                'username'           => $teacher->username,
-                'position'           => $teacher->position,
-                'class_advisory'     => $teacher->class_advisory,
-                'region'             => $teacher->region,
-                'province'           => $teacher->province,
-                'city_municipality'  => $teacher->city_municipality,
-                'barangay'           => $teacher->barangay,
-                'contact_number'     => $teacher->contact_number,
-                'status'             => $teacher->status,
-            ],
+            'teacher' => $this->teacherResource($teacher),
             'activation_code' => $activationCode,
         ], 201);
     }
@@ -134,30 +145,47 @@ class TeacherController extends Controller
 
     public function metrics(): JsonResponse
     {
-        $total    = Teacher::count();
-        $active   = Teacher::where('status', 'active')->count();
-        $inactive = Teacher::where('status', 'inactive')->count();
-        $pending  = Teacher::where('status', 'pending')->count();
-
         return response()->json([
-            'total'    => $total,
-            'active'   => $active,
-            'inactive' => $inactive,
-            'pending'  => $pending,
+            'total'    => Teacher::count(),
+            'active'   => Teacher::where('status', 'active')->count(),
+            'inactive' => Teacher::where('status', 'inactive')->count(),
+            'pending'  => Teacher::where('status', 'pending')->count(),
         ]);
     }
 
     public function update(Request $request, Teacher $teacher): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'teacherId'     => 'required|string|max:50|unique:teachers,teacher_id,' . $teacher->id,
-            'firstName'     => 'required|string|max:100',
-            'middleName'    => 'nullable|string|max:100',
-            'lastName'      => 'required|string|max:100',
-            'suffix'        => 'nullable|in:' . implode(',', self::SUFFIXES),
-            'username'      => 'required|string|max:50|unique:teachers,username,' . $teacher->id,
-            'position'      => 'required|in:' . implode(',', self::POSITIONS),
-            'classAdvisory' => 'required|in:' . implode(',', self::CLASS_ADVISORIES),
+            'teacherId'           => 'required|string|max:50|unique:teachers,teacher_id,' . $teacher->id,
+            'firstName'           => 'required|string|max:100',
+            'middleName'          => 'nullable|string|max:100',
+            'lastName'            => 'required|string|max:100',
+            'suffix'              => 'nullable|in:' . implode(',', self::SUFFIXES),
+            'sex'                 => 'nullable|in:' . implode(',', self::SEXES),
+            'religion'            => 'nullable|string|max:150',
+            'ethnicGroup'         => 'nullable|string|max:150',
+
+            'tin'                 => 'nullable|string|max:50',
+            'fundSource'          => 'nullable|string|max:150',
+            'position'            => 'required|in:' . implode(',', self::POSITIONS),
+            'natureOfAppointment' => 'nullable|string|max:150',
+            'hiringArrangement'   => 'nullable|string|max:150',
+            'itemStatus'          => 'nullable|string|max:150',
+
+            'degreeFinished'      => 'nullable|string|max:255',
+            'minor'               => 'nullable|string|max:255',
+            'postGraduate'        => 'nullable|string|max:255',
+            'prcSpecialization'   => 'nullable|string|max:255',
+
+            'classAdvisory'       => 'required|in:' . implode(',', self::CLASS_ADVISORIES),
+            'region'              => 'nullable|string|max:150',
+            'province'            => 'nullable|string|max:150',
+            'cityMunicipality'    => 'nullable|string|max:150',
+            'barangay'            => 'nullable|string|max:150',
+            'contactNumber'       => ['nullable', 'string', 'max:20', 'regex:/^[\d\s\+\-\(\)]+$/'],
+            'username'            => 'required|string|max:50|unique:teachers,username,' . $teacher->id,
+        ], [
+            'contactNumber.regex' => 'Contact number may only contain digits, spaces, +, -, and parentheses.',
         ]);
 
         if ($validator->fails()) {
@@ -170,14 +198,31 @@ class TeacherController extends Controller
         $data = $validator->validated();
 
         $teacher->update([
-            'teacher_id'     => $data['teacherId'],
-            'first_name'     => $data['firstName'],
-            'middle_name'    => $data['middleName'] ?? null,
-            'last_name'      => $data['lastName'],
-            'suffix'         => ($data['suffix'] ?? 'none') === 'none' ? null : $data['suffix'],
-            'username'       => $data['username'],
-            'position'       => $data['position'],
-            'class_advisory' => $data['classAdvisory'],
+            'teacher_id'            => $data['teacherId'],
+            'tin'                   => $data['tin'] ?? null,
+            'first_name'            => $data['firstName'],
+            'middle_name'           => $data['middleName'] ?? null,
+            'last_name'             => $data['lastName'],
+            'suffix'                => ($data['suffix'] ?? 'none') === 'none' ? null : $data['suffix'],
+            'sex'                   => $data['sex'] ?? null,
+            'religion'              => $data['religion'] ?? null,
+            'ethnic_group'          => $data['ethnicGroup'] ?? null,
+            'fund_source'           => $data['fundSource'] ?? null,
+            'position'              => $data['position'],
+            'nature_of_appointment' => $data['natureOfAppointment'] ?? null,
+            'hiring_arrangement'    => $data['hiringArrangement'] ?? null,
+            'item_status'           => $data['itemStatus'] ?? null,
+            'degree_finished'       => $data['degreeFinished'] ?? null,
+            'minor'                 => $data['minor'] ?? null,
+            'post_graduate'         => $data['postGraduate'] ?? null,
+            'prc_specialization'    => $data['prcSpecialization'] ?? null,
+            'class_advisory'        => $data['classAdvisory'],
+            'region'                => $data['region'] ?? null,
+            'province'              => $data['province'] ?? null,
+            'city_municipality'     => $data['cityMunicipality'] ?? null,
+            'barangay'              => $data['barangay'] ?? null,
+            'contact_number'        => $data['contactNumber'] ?? null,
+            'username'              => $data['username'],
         ]);
 
         AuditLogService::log(
@@ -192,18 +237,7 @@ class TeacherController extends Controller
 
         return response()->json([
             'message' => 'Teacher account updated successfully',
-            'teacher' => [
-                'id'             => $teacher->id,
-                'teacher_id'     => $teacher->teacher_id,
-                'first_name'     => $teacher->first_name,
-                'middle_name'    => $teacher->middle_name,
-                'last_name'      => $teacher->last_name,
-                'suffix'         => $teacher->suffix,
-                'username'       => $teacher->username,
-                'position'       => $teacher->position,
-                'class_advisory' => $teacher->class_advisory,
-                'status'         => $teacher->status,
-            ],
+            'teacher' => $this->teacherResource($teacher),
         ]);
     }
 
@@ -228,11 +262,6 @@ class TeacherController extends Controller
         ]);
     }
 
-    /**
-     * Activate or deactivate a teacher account.
-     * Only active teachers may be deactivated; only inactive ones may be reactivated.
-     * Pending accounts (not yet set up) cannot be toggled.
-     */
     public function toggleStatus(Request $request, Teacher $teacher): JsonResponse
     {
         if ($teacher->status === 'pending') {
@@ -242,7 +271,6 @@ class TeacherController extends Controller
         }
 
         if ($teacher->status === 'active') {
-            // Deactivate: revoke all tokens so the session is invalidated immediately
             $teacher->tokens()->delete();
             $teacher->update(['status' => 'inactive']);
 
@@ -262,7 +290,6 @@ class TeacherController extends Controller
             ]);
         }
 
-        // status === 'inactive' → reactivate
         $teacher->update(['status' => 'active']);
 
         AuditLogService::log(
@@ -281,31 +308,45 @@ class TeacherController extends Controller
         ]);
     }
 
-    /**
-     * Return the full profile of a teacher for admin viewing.
-     */
     public function show(Teacher $teacher): JsonResponse
     {
         return response()->json([
-            'teacher' => [
-                'id'                => $teacher->id,
-                'teacher_id'        => $teacher->teacher_id,
-                'first_name'        => $teacher->first_name,
-                'middle_name'       => $teacher->middle_name,
-                'last_name'         => $teacher->last_name,
-                'suffix'            => $teacher->suffix,
-                'username'          => $teacher->username,
-                'position'          => $teacher->position,
-                'class_advisory'    => $teacher->class_advisory,
-                'region'            => $teacher->region,
-                'province'          => $teacher->province,
-                'city_municipality' => $teacher->city_municipality,
-                'barangay'          => $teacher->barangay,
-                'contact_number'    => $teacher->contact_number,
-                'status'            => $teacher->status,
-                'activated_at'      => $teacher->activated_at,
-                'created_at'        => $teacher->created_at,
-            ],
+            'teacher' => $this->teacherResource($teacher),
         ]);
+    }
+
+    private function teacherResource(Teacher $teacher): array
+    {
+        return [
+            'id'                    => $teacher->id,
+            'teacher_id'            => $teacher->teacher_id,
+            'tin'                   => $teacher->tin,
+            'first_name'            => $teacher->first_name,
+            'middle_name'           => $teacher->middle_name,
+            'last_name'             => $teacher->last_name,
+            'suffix'                => $teacher->suffix,
+            'sex'                   => $teacher->sex,
+            'religion'              => $teacher->religion,
+            'ethnic_group'          => $teacher->ethnic_group,
+            'fund_source'           => $teacher->fund_source,
+            'position'              => $teacher->position,
+            'nature_of_appointment' => $teacher->nature_of_appointment,
+            'hiring_arrangement'    => $teacher->hiring_arrangement,
+            'item_status'           => $teacher->item_status,
+            'degree_finished'       => $teacher->degree_finished,
+            'minor'                 => $teacher->minor,
+            'post_graduate'         => $teacher->post_graduate,
+            'prc_specialization'    => $teacher->prc_specialization,
+            'class_advisory'        => $teacher->class_advisory,
+            'region'                => $teacher->region,
+            'province'              => $teacher->province,
+            'city_municipality'     => $teacher->city_municipality,
+            'barangay'              => $teacher->barangay,
+            'contact_number'        => $teacher->contact_number,
+            'username'              => $teacher->username,
+            'status'                => $teacher->status,
+            'activated_at'          => $teacher->activated_at,
+            'created_at'            => $teacher->created_at,
+        ];
     }
 }

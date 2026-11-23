@@ -118,6 +118,7 @@ Route::prefix('admin/document-submissions')->middleware('auth:admin,staff')->gro
     Route::get('/metrics', [DocumentSubmissionController::class, 'metrics']);
     Route::get('/', [DocumentSubmissionController::class, 'index']);
     Route::get('/{documentSubmission}', [DocumentSubmissionController::class, 'show']);
+    Route::post('/{documentSubmission}/mark-under-review', [DocumentSubmissionController::class, 'markUnderReview']);
     Route::post('/{documentSubmission}/approve', [DocumentSubmissionController::class, 'approve']);
     Route::post('/{documentSubmission}/request-revision', [DocumentSubmissionController::class, 'requestRevision']);
     Route::get('/{documentSubmission}/download', [DocumentSubmissionController::class, 'download']);
@@ -146,6 +147,8 @@ Route::prefix('teacher')->group(function () {
         Route::get('/submission-requests/{submissionRequest}', [TeacherSubmissionRequestController::class, 'show']);
         Route::post('/submission-requests/{submissionRequest}/acknowledge', [TeacherSubmissionRequestController::class, 'acknowledge']);
         Route::post('/submission-requests/{submissionRequest}/submit', [TeacherSubmissionRequestController::class, 'submit']);
+        Route::get('/document-submissions/direct', [TeacherSubmissionRequestController::class, 'directSubmissions']);
+        Route::post('/document-submissions/direct', [TeacherSubmissionRequestController::class, 'directSubmit']);
         Route::post('/document-submissions/{documentSubmission}/resubmit', [TeacherSubmissionRequestController::class, 'resubmit']);
 
         // Notifications
@@ -153,6 +156,9 @@ Route::prefix('teacher')->group(function () {
         Route::get('/notifications/unread-count', [TeacherNotificationController::class, 'unreadCount']);
         Route::post('/notifications/{notification}/read', [TeacherNotificationController::class, 'markAsRead']);
         Route::post('/notifications/mark-all-read', [TeacherNotificationController::class, 'markAllAsRead']);
+
+        // Form cards (read-only)
+        Route::get('/form-cards', [FormCardController::class, 'index']);
 
         // Templates (read-only — download only)
         Route::get('/templates/school-forms', [TeacherTemplateController::class, 'schoolFormsSummary']);

@@ -21,55 +21,24 @@ use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 
 class SchoolFormTemplateController extends Controller
 {
-    /** School Forms (DepEd SF1–SF10) */
-    private const SCHOOL_FORM_CODES = [
-        'SF1',
-        'SF2',
-        'SF3',
-        'SF4',
-        'SF5',
-        'SF6',
-        'SF7',
-        'SF8',
-        'SF9',
-        'SF10',
-    ];
+    private function formCodesForCategory(string $category): array
+    {
+        return \App\Models\Admin\FormCard::query()
+            ->where('category', $category)
+            ->orderBy('id')
+            ->pluck('code')
+            ->map(fn ($code) => strtoupper((string) $code))
+            ->all();
+    }
 
-    /** Administrative form codes (aligned with SubmissionRequestController DOCUMENT_MAP keys, uppercased) */
-    private const ADMIN_FORM_CODES = [
-        'DTR',
-        'ACR',
-        'DPDS',
-        'TO',
-        'LF',
-        'SO',
-        'SNSED',
-        'TRANSMITTAL',
-        'SBFP',
-    ];
+    private function isAllowedFormCode(string $formCode): bool
+    {
+        if (\App\Models\Admin\FormCard::where('code', $formCode)->exists()) {
+            return true;
+        }
 
-    /** All form codes that may have templates */
-    private const ALLOWED_FORM_CODES = [
-        'SF1',
-        'SF2',
-        'SF3',
-        'SF4',
-        'SF5',
-        'SF6',
-        'SF7',
-        'SF8',
-        'SF9',
-        'SF10',
-        'DTR',
-        'ACR',
-        'DPDS',
-        'TO',
-        'LF',
-        'SO',
-        'SNSED',
-        'TRANSMITTAL',
-        'SBFP',
-    ];
+        return SchoolFormTemplate::where('form_code', $formCode)->exists();
+    }
 
     private const ALLOWED_MIMES = [
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -86,7 +55,7 @@ class SchoolFormTemplateController extends Controller
     public function summary(): JsonResponse
     {
         return response()->json([
-            'forms' => $this->buildFormSummary(self::SCHOOL_FORM_CODES),
+            'forms' => $this->buildFormSummary($this->formCodesForCategory(\App\Models\Admin\FormCard::CATEGORY_SCHOOL_FORMS)),
         ]);
     }
 
@@ -97,7 +66,7 @@ class SchoolFormTemplateController extends Controller
     public function adminSummary(): JsonResponse
     {
         return response()->json([
-            'forms' => $this->buildFormSummary(self::ADMIN_FORM_CODES),
+            'forms' => $this->buildFormSummary($this->formCodesForCategory(\App\Models\Admin\FormCard::CATEGORY_ADMIN_FORMS)),
         ]);
     }
 
@@ -162,7 +131,7 @@ class SchoolFormTemplateController extends Controller
     {
         $formCode = strtoupper($formCode);
 
-        if (!in_array($formCode, self::ALLOWED_FORM_CODES, true)) {
+        if (!$this->isAllowedFormCode($formCode)) {
             return response()->json(['message' => 'Invalid form code.'], 422);
         }
 
@@ -186,7 +155,7 @@ class SchoolFormTemplateController extends Controller
     {
         $formCode = strtoupper($formCode);
 
-        if (!in_array($formCode, self::ALLOWED_FORM_CODES, true)) {
+        if (!$this->isAllowedFormCode($formCode)) {
             return response()->json(['message' => 'Invalid form code.'], 422);
         }
 
@@ -212,7 +181,7 @@ class SchoolFormTemplateController extends Controller
     {
         $formCode = strtoupper($formCode);
 
-        if (!in_array($formCode, self::ALLOWED_FORM_CODES, true)) {
+        if (!$this->isAllowedFormCode($formCode)) {
             return response()->json(['message' => 'Invalid form code.'], 422);
         }
 
@@ -330,7 +299,7 @@ class SchoolFormTemplateController extends Controller
     {
         $formCode = strtoupper($formCode);
 
-        if (!in_array($formCode, self::ALLOWED_FORM_CODES, true)) {
+        if (!$this->isAllowedFormCode($formCode)) {
             return response()->json(['message' => 'Invalid form code.'], 422);
         }
 
@@ -379,7 +348,7 @@ class SchoolFormTemplateController extends Controller
     {
         $formCode = strtoupper($formCode);
 
-        if (!in_array($formCode, self::ALLOWED_FORM_CODES, true)) {
+        if (!$this->isAllowedFormCode($formCode)) {
             return response()->json(['message' => 'Invalid form code.'], 422);
         }
 
@@ -428,7 +397,7 @@ class SchoolFormTemplateController extends Controller
     {
         $formCode = strtoupper($formCode);
 
-        if (!in_array($formCode, self::ALLOWED_FORM_CODES, true)) {
+        if (!$this->isAllowedFormCode($formCode)) {
             return response()->json(['message' => 'Invalid form code.'], 422);
         }
 
@@ -472,7 +441,7 @@ class SchoolFormTemplateController extends Controller
     {
         $formCode = strtoupper($formCode);
 
-        if (!in_array($formCode, self::ALLOWED_FORM_CODES, true)) {
+        if (!$this->isAllowedFormCode($formCode)) {
             return response()->json(['message' => 'Invalid form code.'], 422);
         }
 

@@ -365,17 +365,18 @@ class SubmissionRequestController extends Controller
 
                 $sr = $documentSubmission->submissionRequest;
                 $admin = $sr?->admin;
+                $documentName = $sr?->document_name ?? $documentSubmission->document_name ?? 'Document';
                 if ($admin) {
                     NotificationService::notify(
                         $admin,
                         Notification::TYPE_DOCUMENT_RESUBMITTED,
                         'Document Resubmitted',
-                        "A revised {$sr->document_name} document has been submitted by {$teacher->full_name} and is ready for review.",
+                        "A revised {$documentName} document has been submitted by {$teacher->full_name} and is ready for review.",
                         [
                             'submission_id' => $documentSubmission->id,
-                            'request_id' => $sr->id,
-                            'request_code' => $sr->request_code,
-                            'document_name' => $sr->document_name,
+                            'request_id' => $sr?->id,
+                            'request_code' => $sr?->request_code,
+                            'document_name' => $documentName,
                             'teacher_name' => $teacher->full_name,
                             'link' => '/submission-requests',
                         ]
@@ -411,6 +412,100 @@ class SubmissionRequestController extends Controller
             'message' => 'Revised document submitted successfully.',
             'submission' => $this->formatSubmission($result, true),
         ]);
+    }
+
+    public function directSubmissions(Request $request): JsonResponse
+    {
+        $teacher = $request->user('teacher');
+        $submissions = DocumentSubmission::where('teacher_id', $teacher->id)
+            ->whereNull('submission_request_id')
+            ->with('versions')
+            ->orderByDesc('submitted_at')
+            ->paginate(10);
+
+        $submissions->getCollection()->transform(fn ($sub) => $this->formatSubmission($sub, true) + [
+            'document_code' => $sub->document_code,
+            'document_name' => $sub->document_name,
+        ]);
+
+        return response()->json($submissions);
+    }
+
+    public function directSubmit(Request $request): JsonResponse
+    {
+        $teacher = $request->user('teacher');
+
+        $validator = Validator::make($request->all(), [
+            'documentCode' => 'required|string|max:50',
+            'documentName' => 'required|string|max:255',
+            'file' => [
+                'required',
+                'file',
+                'max:' . self::MAX_FILE_KB,
+                function ($attribute, $value, $fail) {
+                    if (! $value) return;
+                    $ext = strtolower($value->getClientOriginalExtension());
+                    if (! in_array($ext, self::ALLOWED_EXTENSIONS, true)) {
+                        $fail('Only Excel, PDF, Word, or image files are allowed.');
+                    }
+                    $mime = $value->getMimeType();
+                    if ($mime && ! in_array($mime, self::ALLOWED_MIMES, true) && $mime !== 'application/octet-stream') {
+                        $fail('Invalid file type.');
+                    }
+                },
+            ],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['message' => 'Validation failed', 'errors' => $validator->errors()], 422);
+        }
+
+        $file = $request->file('file');
+        $ext = strtolower($file->getClientOriginalExtension());
+        $storedName = Str::uuid()->toString() . '.' . $ext;
+        $path = $file->storeAs('submissions/' . $teacher->id, $storedName, 'public');
+
+        try {
+            $submission = DB::transaction(function () use ($teacher, $file, $path, $storedName, $request) {
+                $submission = DocumentSubmission::create([
+                    'submission_code' => DocumentSubmission::generateSubmissionCode(),
+                    'submission_request_id' => null,
+                    'teacher_id' => $teacher->id,
+                    'document_code' => $request->input('documentCode'),
+                    'document_name' => $request->input('documentName'),
+                    'original_name' => $file->getClientOriginalName(),
+                    'stored_name' => $storedName,
+                    'file_path' => $path,
+                    'mime_type' => $file->getMimeType(),
+                    'file_size' => $file->getSize(),
+                    'status' => DocumentSubmission::STATUS_SUBMITTED,
+                    'revision_count' => 0,
+                    'submitted_at' => now(),
+                ]);
+
+                DocumentSubmissionVersion::create([
+                    'document_submission_id' => $submission->id,
+                    'version_number' => 1,
+                    'original_name' => $submission->original_name,
+                    'stored_name' => $submission->stored_name,
+                    'file_path' => $submission->file_path,
+                    'mime_type' => $submission->mime_type,
+                    'file_size' => $submission->file_size,
+                    'status' => DocumentSubmission::STATUS_SUBMITTED,
+                    'submitted_at' => $submission->submitted_at,
+                ]);
+
+                return $submission;
+            });
+        } catch (\Throwable $e) {
+            Storage::disk('public')->delete($path);
+            return response()->json(['message' => 'Failed to submit document.'], 500);
+        }
+
+        return response()->json([
+            'message' => 'Document submitted successfully. It will go through admin verification and approval.',
+            'submission' => $this->formatSubmission($submission, true),
+        ], 201);
     }
 
     private function formatRequest(SubmissionRequest $item, bool $detailed = false): array

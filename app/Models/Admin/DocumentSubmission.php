@@ -28,6 +28,8 @@ class DocumentSubmission extends Model
         'submission_code',
         'submission_request_id',
         'teacher_id',
+        'document_code',
+        'document_name',
         'admin_id',
         'original_name',
         'stored_name',

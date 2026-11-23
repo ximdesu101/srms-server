@@ -66,6 +66,17 @@ class SubmissionRequestController extends Controller
 
         if ($status && $status !== 'All' && in_array($status, SubmissionRequest::STATUSES, true)) {
             $query->where('status', $status);
+
+            // Drafts are private: admins see only their own, staff/teachers see none here.
+            if ($status === SubmissionRequest::STATUS_DRAFT) {
+                $actor = $this->actor($request);
+                $role = $this->actorRole($request);
+                if ($role === 'admin' && $actor) {
+                    $query->where('admin_id', $actor->id);
+                } else {
+                    $query->whereRaw('1 = 0');
+                }
+            }
         } else {
             $query->where('status', '!=', SubmissionRequest::STATUS_DRAFT);
         }

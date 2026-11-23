@@ -13,28 +13,72 @@ use Illuminate\Support\Facades\Validator;
 
 class StaffController extends Controller
 {
-    private const POSITIONS = [
-        'Administrative Aide',
-        'Administrative Assistant',
-        'Clerk',
-        'Records Officer',
-        'Registrar',
-        'Staff',
-        'Office Staff',
+    private const SEXES = ['Male', 'Female'];
+    private const SUFFIXES = ['none', 'Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
+
+    private const FUND_SOURCES = [
+        'DepEd',
+        'LGU',
+        'National Fund',
+        'School MOOE',
+        'PTA',
+        'Other',
     ];
 
-    private const SUFFIXES = ['none', 'Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
+    private const NATURE_OF_APPOINTMENTS = [
+        'Original',
+        'Promotion',
+        'Reemployment',
+        'Reinstatement',
+        'Transfer',
+        'Demotion',
+        'Reclassification',
+    ];
+
+    private const HIRING_ARRANGEMENTS = [
+        'Permanent',
+        'Temporary',
+        'Casual',
+        'Contractual',
+        'Substitute',
+        'Job Order',
+        'Contract of Service',
+    ];
+
+    private const ITEM_STATUSES = [
+        'Item',
+        'Non-Item',
+    ];
 
     public function store(Request $request, ActivationCodeService $activationCodes): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'staffId'    => 'required|string|max:50|unique:staffs,staff_id',
-            'firstName'  => 'required|string|max:100',
-            'middleName' => 'nullable|string|max:100',
-            'lastName'   => 'required|string|max:100',
-            'suffix'     => 'nullable|in:' . implode(',', self::SUFFIXES),
-            'username'   => 'required|string|max:50|unique:staffs,username',
-            'position'   => 'nullable|string|max:100',
+            'staffId'             => 'required|string|max:50|unique:staffs,staff_id',
+            'firstName'           => 'required|string|max:100',
+            'middleName'          => 'nullable|string|max:100',
+            'lastName'            => 'required|string|max:100',
+            'suffix'              => 'nullable|in:' . implode(',', self::SUFFIXES),
+            'sex'                 => 'nullable|in:' . implode(',', self::SEXES),
+            'religion'            => 'nullable|string|max:150',
+            'ethnicGroup'         => 'nullable|string|max:150',
+            'region'              => 'nullable|string|max:150',
+            'province'            => 'nullable|string|max:150',
+            'cityMunicipality'    => 'nullable|string|max:150',
+            'barangay'            => 'nullable|string|max:150',
+
+            'tin'                 => 'nullable|string|max:50',
+            'fundSource'          => 'nullable|string|max:150',
+            'position'            => 'nullable|string|max:150',
+            'natureOfAppointment' => 'nullable|string|max:150',
+            'hiringArrangement'   => 'nullable|string|max:150',
+            'itemStatus'          => 'nullable|string|max:150',
+
+            'degreeFinished'      => 'nullable|string|max:255',
+            'minor'               => 'nullable|string|max:255',
+            'postGraduate'        => 'nullable|string|max:255',
+            'prcSpecialization'   => 'nullable|string|max:255',
+
+            'username'            => 'required|string|max:50|unique:staffs,username',
         ]);
 
         if ($validator->fails()) {
@@ -47,14 +91,30 @@ class StaffController extends Controller
         $data = $validator->validated();
 
         $staff = Staff::create([
-            'staff_id'    => $data['staffId'],
-            'first_name'  => $data['firstName'],
-            'middle_name' => $data['middleName'] ?? null,
-            'last_name'   => $data['lastName'],
-            'suffix'      => ($data['suffix'] ?? 'none') === 'none' ? null : $data['suffix'],
-            'username'    => $data['username'],
-            'position'    => $data['position'] ?? null,
-            'status'      => 'pending',
+            'staff_id'              => $data['staffId'],
+            'first_name'            => $data['firstName'],
+            'middle_name'           => $data['middleName'] ?? null,
+            'last_name'             => $data['lastName'],
+            'suffix'                => ($data['suffix'] ?? 'none') === 'none' ? null : $data['suffix'],
+            'sex'                   => $data['sex'] ?? null,
+            'religion'              => $data['religion'] ?? null,
+            'ethnic_group'          => $data['ethnicGroup'] ?? null,
+            'region'                => $data['region'] ?? null,
+            'province'              => $data['province'] ?? null,
+            'city_municipality'     => $data['cityMunicipality'] ?? null,
+            'barangay'              => $data['barangay'] ?? null,
+            'tin'                   => $data['tin'] ?? null,
+            'fund_source'           => $data['fundSource'] ?? null,
+            'position'              => $data['position'] ?? null,
+            'nature_of_appointment' => $data['natureOfAppointment'] ?? null,
+            'hiring_arrangement'    => $data['hiringArrangement'] ?? null,
+            'item_status'           => $data['itemStatus'] ?? null,
+            'degree_finished'       => $data['degreeFinished'] ?? null,
+            'minor'                 => $data['minor'] ?? null,
+            'post_graduate'         => $data['postGraduate'] ?? null,
+            'prc_specialization'    => $data['prcSpecialization'] ?? null,
+            'username'              => $data['username'],
+            'status'                => 'pending',
         ]);
 
         $activationCode = $activationCodes->generateForStaff($staff->id);
@@ -71,17 +131,7 @@ class StaffController extends Controller
 
         return response()->json([
             'message' => 'Staff account created successfully. Provide the activation code to the staff member.',
-            'staff' => [
-                'id'         => $staff->id,
-                'staff_id'   => $staff->staff_id,
-                'first_name' => $staff->first_name,
-                'middle_name'=> $staff->middle_name,
-                'last_name'  => $staff->last_name,
-                'suffix'     => $staff->suffix,
-                'username'   => $staff->username,
-                'position'   => $staff->position,
-                'status'     => $staff->status,
-            ],
+            'staff' => $this->staffResource($staff),
             'activation_code' => $activationCode,
         ], 201);
     }
@@ -97,26 +147,15 @@ class StaffController extends Controller
                 $q->where('staff_id', 'like', "%{$search}%")
                     ->orWhere('first_name', 'like', "%{$search}%")
                     ->orWhere('last_name', 'like', "%{$search}%")
-                    ->orWhere('username', 'like', "%{$search}%");
+                    ->orWhere('username', 'like', "%{$search}%")
+                    ->orWhere('position', 'like', "%{$search}%");
             });
         }
 
         $staffs = $query->paginate(10);
 
         $staffs->getCollection()->transform(function (Staff $item) {
-            return [
-                'id'           => $item->id,
-                'staff_id'     => $item->staff_id,
-                'first_name'   => $item->first_name,
-                'middle_name'  => $item->middle_name,
-                'last_name'    => $item->last_name,
-                'suffix'       => $item->suffix,
-                'username'     => $item->username,
-                'position'     => $item->position,
-                'status'       => $item->status,
-                'activated_at' => $item->activated_at,
-                'created_at'   => $item->created_at,
-            ];
+            return $this->staffResource($item);
         });
 
         return response()->json($staffs);
@@ -135,13 +174,32 @@ class StaffController extends Controller
     public function update(Request $request, Staff $staff): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'staffId'    => 'required|string|max:50|unique:staffs,staff_id,' . $staff->id,
-            'firstName'  => 'required|string|max:100',
-            'middleName' => 'nullable|string|max:100',
-            'lastName'   => 'required|string|max:100',
-            'suffix'     => 'nullable|in:' . implode(',', self::SUFFIXES),
-            'username'   => 'required|string|max:50|unique:staffs,username,' . $staff->id,
-            'position'   => 'nullable|string|max:100',
+            'staffId'             => 'required|string|max:50|unique:staffs,staff_id,' . $staff->id,
+            'firstName'           => 'required|string|max:100',
+            'middleName'          => 'nullable|string|max:100',
+            'lastName'            => 'required|string|max:100',
+            'suffix'              => 'nullable|in:' . implode(',', self::SUFFIXES),
+            'sex'                 => 'nullable|in:' . implode(',', self::SEXES),
+            'religion'            => 'nullable|string|max:150',
+            'ethnicGroup'         => 'nullable|string|max:150',
+            'region'              => 'nullable|string|max:150',
+            'province'            => 'nullable|string|max:150',
+            'cityMunicipality'    => 'nullable|string|max:150',
+            'barangay'            => 'nullable|string|max:150',
+
+            'tin'                 => 'nullable|string|max:50',
+            'fundSource'          => 'nullable|string|max:150',
+            'position'            => 'nullable|string|max:150',
+            'natureOfAppointment' => 'nullable|string|max:150',
+            'hiringArrangement'   => 'nullable|string|max:150',
+            'itemStatus'          => 'nullable|string|max:150',
+
+            'degreeFinished'      => 'nullable|string|max:255',
+            'minor'               => 'nullable|string|max:255',
+            'postGraduate'        => 'nullable|string|max:255',
+            'prcSpecialization'   => 'nullable|string|max:255',
+
+            'username'            => 'required|string|max:50|unique:staffs,username,' . $staff->id,
         ]);
 
         if ($validator->fails()) {
@@ -154,13 +212,29 @@ class StaffController extends Controller
         $data = $validator->validated();
 
         $staff->update([
-            'staff_id'    => $data['staffId'],
-            'first_name'  => $data['firstName'],
-            'middle_name' => $data['middleName'] ?? null,
-            'last_name'   => $data['lastName'],
-            'suffix'      => ($data['suffix'] ?? 'none') === 'none' ? null : $data['suffix'],
-            'username'    => $data['username'],
-            'position'    => $data['position'] ?? null,
+            'staff_id'              => $data['staffId'],
+            'first_name'            => $data['firstName'],
+            'middle_name'           => $data['middleName'] ?? null,
+            'last_name'             => $data['lastName'],
+            'suffix'                => ($data['suffix'] ?? 'none') === 'none' ? null : $data['suffix'],
+            'sex'                   => $data['sex'] ?? null,
+            'religion'              => $data['religion'] ?? null,
+            'ethnic_group'          => $data['ethnicGroup'] ?? null,
+            'region'                => $data['region'] ?? null,
+            'province'              => $data['province'] ?? null,
+            'city_municipality'     => $data['cityMunicipality'] ?? null,
+            'barangay'              => $data['barangay'] ?? null,
+            'tin'                   => $data['tin'] ?? null,
+            'fund_source'           => $data['fundSource'] ?? null,
+            'position'              => $data['position'] ?? null,
+            'nature_of_appointment' => $data['natureOfAppointment'] ?? null,
+            'hiring_arrangement'    => $data['hiringArrangement'] ?? null,
+            'item_status'           => $data['itemStatus'] ?? null,
+            'degree_finished'       => $data['degreeFinished'] ?? null,
+            'minor'                 => $data['minor'] ?? null,
+            'post_graduate'         => $data['postGraduate'] ?? null,
+            'prc_specialization'    => $data['prcSpecialization'] ?? null,
+            'username'              => $data['username'],
         ]);
 
         AuditLogService::log(
@@ -175,17 +249,7 @@ class StaffController extends Controller
 
         return response()->json([
             'message' => 'Staff account updated successfully',
-            'staff' => [
-                'id'         => $staff->id,
-                'staff_id'   => $staff->staff_id,
-                'first_name' => $staff->first_name,
-                'middle_name'=> $staff->middle_name,
-                'last_name'  => $staff->last_name,
-                'suffix'     => $staff->suffix,
-                'username'   => $staff->username,
-                'position'   => $staff->position,
-                'status'     => $staff->status,
-            ],
+            'staff' => $this->staffResource($staff),
         ]);
     }
 
@@ -269,19 +333,40 @@ class StaffController extends Controller
     public function show(Staff $staff): JsonResponse
     {
         return response()->json([
-            'staff' => [
-                'id'           => $staff->id,
-                'staff_id'     => $staff->staff_id,
-                'first_name'   => $staff->first_name,
-                'middle_name'  => $staff->middle_name,
-                'last_name'    => $staff->last_name,
-                'suffix'       => $staff->suffix,
-                'username'     => $staff->username,
-                'position'     => $staff->position,
-                'status'       => $staff->status,
-                'activated_at' => $staff->activated_at,
-                'created_at'   => $staff->created_at,
-            ],
+            'staff' => $this->staffResource($staff),
         ]);
+    }
+
+    private function staffResource(Staff $staff): array
+    {
+        return [
+            'id'                     => $staff->id,
+            'staff_id'               => $staff->staff_id,
+            'first_name'             => $staff->first_name,
+            'middle_name'            => $staff->middle_name,
+            'last_name'              => $staff->last_name,
+            'suffix'                 => $staff->suffix,
+            'sex'                    => $staff->sex,
+            'religion'               => $staff->religion,
+            'ethnic_group'           => $staff->ethnic_group,
+            'region'                 => $staff->region,
+            'province'               => $staff->province,
+            'city_municipality'      => $staff->city_municipality,
+            'barangay'               => $staff->barangay,
+            'tin'                    => $staff->tin,
+            'fund_source'            => $staff->fund_source,
+            'position'               => $staff->position,
+            'nature_of_appointment'  => $staff->nature_of_appointment,
+            'hiring_arrangement'     => $staff->hiring_arrangement,
+            'item_status'            => $staff->item_status,
+            'degree_finished'        => $staff->degree_finished,
+            'minor'                  => $staff->minor,
+            'post_graduate'          => $staff->post_graduate,
+            'prc_specialization'     => $staff->prc_specialization,
+            'username'               => $staff->username,
+            'status'                 => $staff->status,
+            'activated_at'           => $staff->activated_at,
+            'created_at'             => $staff->created_at,
+        ];
     }
 }

@@ -60,7 +60,13 @@ class DocumentRequestController extends Controller
         }
 
         if ($status && $status !== 'All' && in_array($status, DocumentRequest::STATUSES, true)) {
-            $query->where('status', $status);
+            if ($status === DocumentRequest::STATUS_DRAFT) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->where('status', $status);
+            }
+        } else {
+            $query->where('status', '!=', DocumentRequest::STATUS_DRAFT);
         }
 
         $requests = $query->paginate(10);
@@ -80,7 +86,7 @@ class DocumentRequestController extends Controller
         $base = DocumentRequest::query();
 
         return response()->json([
-            'total'        => (clone $base)->count(),
+            'total'        => (clone $base)->where('status', '!=', DocumentRequest::STATUS_DRAFT)->count(),
             'pending'      => (clone $base)->where('status', DocumentRequest::STATUS_PENDING)->count(),
             'acknowledged' => (clone $base)->where('status', DocumentRequest::STATUS_ACKNOWLEDGED)->count(),
             'processing'   => (clone $base)->where('status', DocumentRequest::STATUS_PROCESSING)->count(),

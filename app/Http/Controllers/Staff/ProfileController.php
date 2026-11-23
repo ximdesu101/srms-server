@@ -20,10 +20,17 @@ class ProfileController extends Controller
         $staff = $request->user('staff');
 
         $validator = Validator::make($request->all(), [
-            'firstName'  => 'required|string|max:100',
-            'middleName' => 'nullable|string|max:100',
-            'lastName'   => 'required|string|max:100',
-            'suffix'     => 'nullable|in:none,Jr.,Sr.,II,III,IV,V',
+            'firstName'        => 'required|string|max:100',
+            'middleName'       => 'nullable|string|max:100',
+            'lastName'         => 'required|string|max:100',
+            'suffix'           => 'nullable|in:none,Jr.,Sr.,II,III,IV,V',
+            'sex'              => 'nullable|in:Male,Female',
+            'religion'         => 'nullable|string|max:150',
+            'ethnicGroup'      => 'nullable|string|max:150',
+            'region'           => 'nullable|string|max:150',
+            'province'         => 'nullable|string|max:150',
+            'cityMunicipality' => 'nullable|string|max:150',
+            'barangay'         => 'nullable|string|max:150',
         ]);
 
         if ($validator->fails()) {
@@ -36,10 +43,17 @@ class ProfileController extends Controller
         $data = $validator->validated();
 
         $staff->update([
-            'first_name'  => $data['firstName'],
-            'middle_name' => $data['middleName'] ?? null,
-            'last_name'   => $data['lastName'],
-            'suffix'      => ($data['suffix'] ?? 'none') === 'none' ? null : $data['suffix'],
+            'first_name'        => $data['firstName'],
+            'middle_name'       => $data['middleName'] ?? null,
+            'last_name'         => $data['lastName'],
+            'suffix'            => ($data['suffix'] ?? 'none') === 'none' ? null : $data['suffix'],
+            'sex'               => $data['sex'] ?? null,
+            'religion'          => $data['religion'] ?? null,
+            'ethnic_group'      => $data['ethnicGroup'] ?? null,
+            'region'            => $data['region'] ?? null,
+            'province'          => $data['province'] ?? null,
+            'city_municipality' => $data['cityMunicipality'] ?? null,
+            'barangay'          => $data['barangay'] ?? null,
         ]);
 
         AuditLogService::log(
@@ -143,19 +157,35 @@ class ProfileController extends Controller
     private function staffResource(Staff $staff): array
     {
         return [
-            'id'              => $staff->id,
-            'staff_id'        => $staff->staff_id,
-            'first_name'      => $staff->first_name,
-            'middle_name'     => $staff->middle_name,
-            'last_name'       => $staff->last_name,
-            'suffix'          => $staff->suffix,
-            'username'        => $staff->username,
-            'position'        => $staff->position,
-            'profile_picture' => $staff->profile_picture
+            'id'                    => $staff->id,
+            'staff_id'              => $staff->staff_id,
+            'first_name'            => $staff->first_name,
+            'middle_name'           => $staff->middle_name,
+            'last_name'             => $staff->last_name,
+            'suffix'                => $staff->suffix,
+            'sex'                   => $staff->sex,
+            'religion'              => $staff->religion,
+            'ethnic_group'          => $staff->ethnic_group,
+            'region'                => $staff->region,
+            'province'              => $staff->province,
+            'city_municipality'     => $staff->city_municipality,
+            'barangay'              => $staff->barangay,
+            'tin'                   => $staff->tin,
+            'fund_source'           => $staff->fund_source,
+            'position'              => $staff->position,
+            'nature_of_appointment' => $staff->nature_of_appointment,
+            'hiring_arrangement'    => $staff->hiring_arrangement,
+            'item_status'           => $staff->item_status,
+            'degree_finished'       => $staff->degree_finished,
+            'minor'                 => $staff->minor,
+            'post_graduate'         => $staff->post_graduate,
+            'prc_specialization'    => $staff->prc_specialization,
+            'username'              => $staff->username,
+            'profile_picture'       => $staff->profile_picture
                 ? Storage::disk('public')->url($staff->profile_picture)
                 : null,
-            'status'          => $staff->status,
-            'activated_at'    => $staff->activated_at,
+            'status'                => $staff->status,
+            'activated_at'          => $staff->activated_at,
         ];
     }
 }

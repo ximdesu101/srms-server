@@ -65,7 +65,7 @@ class ReportService
         $teacherQuery = Teacher::query();
         $staffQuery = Staff::query();
         $templateQuery = SchoolFormTemplate::query();
-        $docReqQuery = DocumentRequest::query();
+        $docReqQuery = DocumentRequest::query()->where('status', '!=', DocumentRequest::STATUS_DRAFT);
         $subReqQuery = SubmissionRequest::query()->where('status', '!=', SubmissionRequest::STATUS_DRAFT);
 
         $this->applyDateFilter($teacherQuery, $from, $to);
@@ -144,7 +144,7 @@ class ReportService
      */
     public function getRequestTrends(?Carbon $from = null, ?Carbon $to = null, string $groupBy = 'month'): array
     {
-        $query = DocumentRequest::query();
+        $query = DocumentRequest::query()->where('status', '!=', DocumentRequest::STATUS_DRAFT);
         $this->applyDateFilter($query, $from, $to);
 
         $driver = DB::connection()->getDriverName();
@@ -182,7 +182,7 @@ class ReportService
      */
     public function getMostRequestedDocuments(?Carbon $from = null, ?Carbon $to = null, int $limit = 10): array
     {
-        $query = DocumentRequest::query();
+        $query = DocumentRequest::query()->where('status', '!=', DocumentRequest::STATUS_DRAFT);
         $this->applyDateFilter($query, $from, $to);
 
         $rows = $query
@@ -312,8 +312,11 @@ class ReportService
             ->with(['teacher:id,teacher_id,first_name,middle_name,last_name,suffix,username'])
             ->orderByDesc('created_at');
 
-        if (!empty($filters['status']) && $filters['status'] !== 'All') {
-            $query->where('status', $filters['status']);
+        $status = $filters['status'] ?? null;
+        if ($status && $status !== 'All' && in_array($status, DocumentRequest::STATUSES, true) && $status !== DocumentRequest::STATUS_DRAFT) {
+            $query->where('status', $status);
+        } else {
+            $query->where('status', '!=', DocumentRequest::STATUS_DRAFT);
         }
         if (!empty($filters['document_code']) && $filters['document_code'] !== 'All') {
             $query->where('document_code', $filters['document_code']);
