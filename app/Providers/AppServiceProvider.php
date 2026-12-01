@@ -24,6 +24,12 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        if (! $this->app->runningInConsole()) {
+            config([
+                'filesystems.disks.public.url' => rtrim(url('/'), '/').'/storage',
+            ]);
+        }
     }
 
     /**
