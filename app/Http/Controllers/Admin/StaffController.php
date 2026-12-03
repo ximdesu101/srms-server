@@ -53,7 +53,7 @@ class StaffController extends Controller
     public function store(Request $request, ActivationCodeService $activationCodes): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'staffId'             => 'required|string|max:50|unique:staffs,staff_id',
+            'staffId'             => 'required|string|max:50',
             'firstName'           => 'required|string|max:100',
             'middleName'          => 'nullable|string|max:100',
             'lastName'            => 'required|string|max:100',
@@ -78,7 +78,7 @@ class StaffController extends Controller
             'postGraduate'        => 'nullable|string|max:255',
             'prcSpecialization'   => 'nullable|string|max:255',
 
-            'username'            => 'required|string|max:50|unique:staffs,username',
+            'username'            => 'required|string|max:50',
         ]);
 
         if ($validator->fails()) {
@@ -89,6 +89,30 @@ class StaffController extends Controller
         }
 
         $data = $validator->validated();
+
+        $existingStaffId = Staff::withTrashed()->where('staff_id', $data['staffId'])->first();
+        if ($existingStaffId) {
+            return response()->json([
+                'message' => $existingStaffId->trashed()
+                    ? 'A staff account with this Staff ID exists in Trash. Restore it instead of creating a new one.'
+                    : 'The Staff ID has already been taken.',
+                'errors' => ['staffId' => [$existingStaffId->trashed()
+                    ? 'A staff account with this Staff ID exists in Trash. Restore it instead of creating a new one.'
+                    : 'The Staff ID has already been taken.']],
+            ], 422);
+        }
+
+        $existingUsername = Staff::withTrashed()->where('username', $data['username'])->first();
+        if ($existingUsername) {
+            return response()->json([
+                'message' => $existingUsername->trashed()
+                    ? 'A staff account with this username exists in Trash. Restore it instead of creating a new one.'
+                    : 'The username has already been taken.',
+                'errors' => ['username' => [$existingUsername->trashed()
+                    ? 'A staff account with this username exists in Trash. Restore it instead of creating a new one.'
+                    : 'The username has already been taken.']],
+            ], 422);
+        }
 
         $staff = Staff::create([
             'staff_id'              => $data['staffId'],
@@ -139,8 +163,10 @@ class StaffController extends Controller
     public function index(Request $request): JsonResponse
     {
         $search = $request->query('search');
+        $trashed = filter_var($request->query('trashed', false), FILTER_VALIDATE_BOOLEAN);
 
-        $query = Staff::query()->orderByDesc('created_at');
+        $query = $trashed ? Staff::onlyTrashed() : Staff::query();
+        $query->orderByDesc($trashed ? 'deleted_at' : 'created_at');
 
         if ($search) {
             $query->where(function ($q) use ($search) {
@@ -168,13 +194,14 @@ class StaffController extends Controller
             'active'   => Staff::where('status', 'active')->count(),
             'inactive' => Staff::where('status', 'inactive')->count(),
             'pending'  => Staff::where('status', 'pending')->count(),
+            'trashed'  => Staff::onlyTrashed()->count(),
         ]);
     }
 
     public function update(Request $request, Staff $staff): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'staffId'             => 'required|string|max:50|unique:staffs,staff_id,' . $staff->id,
+            'staffId'             => 'required|string|max:50',
             'firstName'           => 'required|string|max:100',
             'middleName'          => 'nullable|string|max:100',
             'lastName'            => 'required|string|max:100',
@@ -199,7 +226,7 @@ class StaffController extends Controller
             'postGraduate'        => 'nullable|string|max:255',
             'prcSpecialization'   => 'nullable|string|max:255',
 
-            'username'            => 'required|string|max:50|unique:staffs,username,' . $staff->id,
+            'username'            => 'required|string|max:50',
         ]);
 
         if ($validator->fails()) {
@@ -210,6 +237,30 @@ class StaffController extends Controller
         }
 
         $data = $validator->validated();
+
+        $existingStaffId = Staff::withTrashed()->where('staff_id', $data['staffId'])->where('id', '!=', $staff->id)->first();
+        if ($existingStaffId) {
+            return response()->json([
+                'message' => $existingStaffId->trashed()
+                    ? 'A staff account with this Staff ID exists in Trash. Restore it instead of reusing the ID.'
+                    : 'The Staff ID has already been taken.',
+                'errors' => ['staffId' => [$existingStaffId->trashed()
+                    ? 'A staff account with this Staff ID exists in Trash. Restore it instead of reusing the ID.'
+                    : 'The Staff ID has already been taken.']],
+            ], 422);
+        }
+
+        $existingUsername = Staff::withTrashed()->where('username', $data['username'])->where('id', '!=', $staff->id)->first();
+        if ($existingUsername) {
+            return response()->json([
+                'message' => $existingUsername->trashed()
+                    ? 'A staff account with this username exists in Trash. Restore it instead of reusing the username.'
+                    : 'The username has already been taken.',
+                'errors' => ['username' => [$existingUsername->trashed()
+                    ? 'A staff account with this username exists in Trash. Restore it instead of reusing the username.'
+                    : 'The username has already been taken.']],
+            ], 422);
+        }
 
         $staff->update([
             'staff_id'              => $data['staffId'],
@@ -258,6 +309,7 @@ class StaffController extends Controller
         $staffLabel = $staff->staff_id;
         $staffName  = trim($staff->first_name . ' ' . $staff->last_name);
 
+        $staff->tokens()->delete();
         $staff->delete();
 
         AuditLogService::log(
@@ -265,12 +317,50 @@ class StaffController extends Controller
             role: AuditLog::ROLE_ADMIN,
             action: AuditLog::ACT_STAFF_DELETED,
             category: AuditLog::CAT_USER_MGMT,
-            description: 'Admin deleted staff account for "' . $staffName . '" (' . $staffLabel . ').',
+            description: 'Admin moved staff account for "' . $staffName . '" (' . $staffLabel . ') to Trash.',
             subjectLabel: $staffLabel,
         );
 
         return response()->json([
-            'message' => 'Staff account deleted successfully',
+            'message' => 'Staff account moved to Trash successfully.',
+        ]);
+    }
+
+    public function restore(Request $request, int $id): JsonResponse
+    {
+        $staff = Staff::withTrashed()->findOrFail($id);
+
+        if (! $staff->trashed()) {
+            return response()->json([
+                'message' => 'Staff account is not in Trash.',
+            ], 422);
+        }
+
+        $usernameConflict = Staff::where('username', $staff->username)->exists();
+        $staffIdConflict = Staff::where('staff_id', $staff->staff_id)->exists();
+
+        if ($usernameConflict || $staffIdConflict) {
+            return response()->json([
+                'message' => 'Cannot restore this account because its Staff ID or username is already in use by another active account.',
+            ], 409);
+        }
+
+        $staff->restore();
+        $staff->update(['status' => 'inactive']);
+
+        AuditLogService::log(
+            actor: $request->user('admin'),
+            role: AuditLog::ROLE_ADMIN,
+            action: AuditLog::ACT_STAFF_RESTORED,
+            category: AuditLog::CAT_USER_MGMT,
+            description: 'Admin restored staff account for "' . trim($staff->first_name . ' ' . $staff->last_name) . '" (' . $staff->staff_id . ') from Trash. Account set to inactive.',
+            subject: $staff,
+            subjectLabel: $staff->staff_id,
+        );
+
+        return response()->json([
+            'message' => 'Staff account restored successfully. The account is inactive; activate it when ready.',
+            'staff' => $this->staffResource($staff->fresh()),
         ]);
     }
 
@@ -330,8 +420,10 @@ class StaffController extends Controller
     /**
      * Return the full profile of a staff member for admin viewing.
      */
-    public function show(Staff $staff): JsonResponse
+    public function show(int $id): JsonResponse
     {
+        $staff = Staff::withTrashed()->findOrFail($id);
+
         return response()->json([
             'staff' => $this->staffResource($staff),
         ]);
@@ -367,6 +459,7 @@ class StaffController extends Controller
             'status'                 => $staff->status,
             'activated_at'           => $staff->activated_at,
             'created_at'             => $staff->created_at,
+            'deleted_at'             => $staff->deleted_at,
         ];
     }
 }

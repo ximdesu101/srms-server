@@ -40,11 +40,13 @@ class AuditLog extends Model
     public const ACT_TEACHER_CREATED      = 'teacher.created';
     public const ACT_TEACHER_UPDATED      = 'teacher.updated';
     public const ACT_TEACHER_DELETED      = 'teacher.deleted';
+    public const ACT_TEACHER_RESTORED     = 'teacher.restored';
     public const ACT_TEACHER_DEACTIVATED  = 'teacher.deactivated';
     public const ACT_TEACHER_REACTIVATED  = 'teacher.reactivated';
     public const ACT_STAFF_CREATED        = 'staff.created';
     public const ACT_STAFF_UPDATED        = 'staff.updated';
     public const ACT_STAFF_DELETED        = 'staff.deleted';
+    public const ACT_STAFF_RESTORED       = 'staff.restored';
     public const ACT_STAFF_DEACTIVATED    = 'staff.deactivated';
     public const ACT_STAFF_REACTIVATED    = 'staff.reactivated';
 
@@ -115,12 +117,12 @@ class AuditLog extends Model
     /** Polymorphic relation to the actor (Admin or Teacher). */
     public function actor(): MorphTo
     {
-        return $this->morphTo();
+        return $this->morphTo()->withTrashed();
     }
 
     /** Polymorphic relation to the affected subject. */
     public function subject(): MorphTo
     {
-        return $this->morphTo();
+        return $this->morphTo()->withTrashed();
     }
 }

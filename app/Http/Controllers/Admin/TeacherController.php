@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Admin\SubmissionRequest;
 use App\Models\Admin\Teacher;
 use App\Models\AuditLog;
 use App\Services\ActivationCodeService;
@@ -35,7 +36,7 @@ class TeacherController extends Controller
     public function store(Request $request, ActivationCodeService $activationCodes): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'teacherId'           => 'required|string|max:50|unique:teachers,teacher_id',
+            'teacherId'           => 'required|string|max:50',
             'firstName'           => 'required|string|max:100',
             'middleName'          => 'nullable|string|max:100',
             'lastName'            => 'required|string|max:100',
@@ -62,7 +63,7 @@ class TeacherController extends Controller
             'cityMunicipality'    => 'required|string|max:150',
             'barangay'            => 'required|string|max:150',
             'contactNumber'       => ['required', 'string', 'max:20', 'regex:/^[\d\s\+\-\(\)]+$/'],
-            'username'            => 'required|string|max:50|unique:teachers,username',
+            'username'            => 'required|string|max:50',
         ], [
             'contactNumber.regex' => 'Contact number may only contain digits, spaces, +, -, and parentheses.',
         ]);
@@ -75,6 +76,30 @@ class TeacherController extends Controller
         }
 
         $data = $validator->validated();
+
+        $existingTeacherId = Teacher::withTrashed()->where('teacher_id', $data['teacherId'])->first();
+        if ($existingTeacherId) {
+            return response()->json([
+                'message' => $existingTeacherId->trashed()
+                    ? 'A teacher account with this Teacher ID exists in Trash. Restore it instead of creating a new one.'
+                    : 'The Teacher ID has already been taken.',
+                'errors' => ['teacherId' => [$existingTeacherId->trashed()
+                    ? 'A teacher account with this Teacher ID exists in Trash. Restore it instead of creating a new one.'
+                    : 'The Teacher ID has already been taken.']],
+            ], 422);
+        }
+
+        $existingUsername = Teacher::withTrashed()->where('username', $data['username'])->first();
+        if ($existingUsername) {
+            return response()->json([
+                'message' => $existingUsername->trashed()
+                    ? 'A teacher account with this username exists in Trash. Restore it instead of creating a new one.'
+                    : 'The username has already been taken.',
+                'errors' => ['username' => [$existingUsername->trashed()
+                    ? 'A teacher account with this username exists in Trash. Restore it instead of creating a new one.'
+                    : 'The username has already been taken.']],
+            ], 422);
+        }
 
         $teacher = Teacher::create([
             'teacher_id'            => $data['teacherId'],
@@ -127,8 +152,11 @@ class TeacherController extends Controller
     public function index(Request $request): JsonResponse
     {
         $search = $request->query('search');
+        $trashed = filter_var($request->query('trashed', false), FILTER_VALIDATE_BOOLEAN);
 
-        $teachers = Teacher::query()
+        $query = $trashed ? Teacher::onlyTrashed() : Teacher::query();
+
+        $teachers = $query
             ->when($search, function ($query, $search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('first_name', 'like', "%{$search}%")
@@ -137,7 +165,7 @@ class TeacherController extends Controller
                         ->orWhere('teacher_id', 'like', "%{$search}%");
                 });
             })
-            ->orderByDesc('created_at')
+            ->orderByDesc($trashed ? 'deleted_at' : 'created_at')
             ->paginate(10);
 
         return response()->json($teachers);
@@ -150,13 +178,14 @@ class TeacherController extends Controller
             'active'   => Teacher::where('status', 'active')->count(),
             'inactive' => Teacher::where('status', 'inactive')->count(),
             'pending'  => Teacher::where('status', 'pending')->count(),
+            'trashed'  => Teacher::onlyTrashed()->count(),
         ]);
     }
 
     public function update(Request $request, Teacher $teacher): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'teacherId'           => 'required|string|max:50|unique:teachers,teacher_id,' . $teacher->id,
+            'teacherId'           => 'required|string|max:50',
             'firstName'           => 'required|string|max:100',
             'middleName'          => 'nullable|string|max:100',
             'lastName'            => 'required|string|max:100',
@@ -183,7 +212,7 @@ class TeacherController extends Controller
             'cityMunicipality'    => 'nullable|string|max:150',
             'barangay'            => 'nullable|string|max:150',
             'contactNumber'       => ['nullable', 'string', 'max:20', 'regex:/^[\d\s\+\-\(\)]+$/'],
-            'username'            => 'required|string|max:50|unique:teachers,username,' . $teacher->id,
+            'username'            => 'required|string|max:50',
         ], [
             'contactNumber.regex' => 'Contact number may only contain digits, spaces, +, -, and parentheses.',
         ]);
@@ -196,6 +225,30 @@ class TeacherController extends Controller
         }
 
         $data = $validator->validated();
+
+        $existingTeacherId = Teacher::withTrashed()->where('teacher_id', $data['teacherId'])->where('id', '!=', $teacher->id)->first();
+        if ($existingTeacherId) {
+            return response()->json([
+                'message' => $existingTeacherId->trashed()
+                    ? 'A teacher account with this Teacher ID exists in Trash. Restore it instead of reusing the ID.'
+                    : 'The Teacher ID has already been taken.',
+                'errors' => ['teacherId' => [$existingTeacherId->trashed()
+                    ? 'A teacher account with this Teacher ID exists in Trash. Restore it instead of reusing the ID.'
+                    : 'The Teacher ID has already been taken.']],
+            ], 422);
+        }
+
+        $existingUsername = Teacher::withTrashed()->where('username', $data['username'])->where('id', '!=', $teacher->id)->first();
+        if ($existingUsername) {
+            return response()->json([
+                'message' => $existingUsername->trashed()
+                    ? 'A teacher account with this username exists in Trash. Restore it instead of reusing the username.'
+                    : 'The username has already been taken.',
+                'errors' => ['username' => [$existingUsername->trashed()
+                    ? 'A teacher account with this username exists in Trash. Restore it instead of reusing the username.'
+                    : 'The username has already been taken.']],
+            ], 422);
+        }
 
         $teacher->update([
             'teacher_id'            => $data['teacherId'],
@@ -246,6 +299,20 @@ class TeacherController extends Controller
         $teacherLabel = $teacher->teacher_id;
         $teacherName  = trim($teacher->first_name . ' ' . $teacher->last_name);
 
+        $openStatuses = [
+            SubmissionRequest::STATUS_REQUESTED,
+            SubmissionRequest::STATUS_ACKNOWLEDGED,
+            SubmissionRequest::STATUS_OVERDUE,
+        ];
+
+        $cancelledRequests = SubmissionRequest::where('teacher_id', $teacher->id)
+            ->whereIn('status', $openStatuses)
+            ->update([
+                'status' => SubmissionRequest::STATUS_CANCELLED,
+                'cancelled_at' => now(),
+            ]);
+
+        $teacher->tokens()->delete();
         $teacher->delete();
 
         AuditLogService::log(
@@ -253,12 +320,55 @@ class TeacherController extends Controller
             role: AuditLog::ROLE_ADMIN,
             action: AuditLog::ACT_TEACHER_DELETED,
             category: AuditLog::CAT_USER_MGMT,
-            description: 'Admin deleted teacher account for "' . $teacherName . '" (' . $teacherLabel . ').',
+            description: 'Admin moved teacher account for "' . $teacherName . '" (' . $teacherLabel . ') to Trash.',
             subjectLabel: $teacherLabel,
+            metadata: [
+                'cancelled_submission_requests' => $cancelledRequests,
+                'reason' => 'teacher_account_deleted',
+            ],
         );
 
         return response()->json([
-            'message' => 'Teacher account deleted successfully',
+            'message' => 'Teacher account moved to Trash successfully.',
+            'cancelled_submission_requests' => $cancelledRequests,
+        ]);
+    }
+
+    public function restore(Request $request, int $id): JsonResponse
+    {
+        $teacher = Teacher::withTrashed()->findOrFail($id);
+
+        if (! $teacher->trashed()) {
+            return response()->json([
+                'message' => 'Teacher account is not in Trash.',
+            ], 422);
+        }
+
+        $usernameConflict = Teacher::where('username', $teacher->username)->exists();
+        $teacherIdConflict = Teacher::where('teacher_id', $teacher->teacher_id)->exists();
+
+        if ($usernameConflict || $teacherIdConflict) {
+            return response()->json([
+                'message' => 'Cannot restore this account because its Teacher ID or username is already in use by another active account.',
+            ], 409);
+        }
+
+        $teacher->restore();
+        $teacher->update(['status' => 'inactive']);
+
+        AuditLogService::log(
+            actor: $request->user('admin'),
+            role: AuditLog::ROLE_ADMIN,
+            action: AuditLog::ACT_TEACHER_RESTORED,
+            category: AuditLog::CAT_USER_MGMT,
+            description: 'Admin restored teacher account for "' . trim($teacher->first_name . ' ' . $teacher->last_name) . '" (' . $teacher->teacher_id . ') from Trash. Account set to inactive.',
+            subject: $teacher,
+            subjectLabel: $teacher->teacher_id,
+        );
+
+        return response()->json([
+            'message' => 'Teacher account restored successfully. The account is inactive; activate it when ready.',
+            'teacher' => $this->teacherResource($teacher->fresh()),
         ]);
     }
 
@@ -308,8 +418,10 @@ class TeacherController extends Controller
         ]);
     }
 
-    public function show(Teacher $teacher): JsonResponse
+    public function show(int $id): JsonResponse
     {
+        $teacher = Teacher::withTrashed()->findOrFail($id);
+
         return response()->json([
             'teacher' => $this->teacherResource($teacher),
         ]);
@@ -347,6 +459,7 @@ class TeacherController extends Controller
             'status'                => $teacher->status,
             'activated_at'          => $teacher->activated_at,
             'created_at'            => $teacher->created_at,
+            'deleted_at'            => $teacher->deleted_at,
         ];
     }
 }

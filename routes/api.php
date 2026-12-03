@@ -61,10 +61,11 @@ Route::prefix('admin/teachers')->middleware('auth:admin')->group(function () {
     Route::get('/metrics', [TeacherController::class, 'metrics']);
     Route::get('/', [TeacherController::class, 'index']);
     Route::post('/', [TeacherController::class, 'store']);
-    Route::get('/{teacher}', [TeacherController::class, 'show']);
+    Route::get('/{id}', [TeacherController::class, 'show']);
     Route::put('/{teacher}', [TeacherController::class, 'update']);
     Route::delete('/{teacher}', [TeacherController::class, 'destroy']);
     Route::patch('/{teacher}/toggle-status', [TeacherController::class, 'toggleStatus']);
+    Route::post('/{id}/restore', [TeacherController::class, 'restore']);
 });
 
 // School form templates (official Excel templates per SF1–SF10)
@@ -225,8 +226,9 @@ Route::prefix('admin/staffs')->middleware('auth:admin')->group(function () {
     Route::get('/metrics', [\App\Http\Controllers\Admin\StaffController::class, 'metrics']);
     Route::get('/', [\App\Http\Controllers\Admin\StaffController::class, 'index']);
     Route::post('/', [\App\Http\Controllers\Admin\StaffController::class, 'store']);
-    Route::get('/{staff}', [\App\Http\Controllers\Admin\StaffController::class, 'show']);
+    Route::get('/{id}', [\App\Http\Controllers\Admin\StaffController::class, 'show']);
     Route::put('/{staff}', [\App\Http\Controllers\Admin\StaffController::class, 'update']);
     Route::delete('/{staff}', [\App\Http\Controllers\Admin\StaffController::class, 'destroy']);
     Route::patch('/{staff}/toggle-status', [\App\Http\Controllers\Admin\StaffController::class, 'toggleStatus']);
+    Route::post('/{id}/restore', [\App\Http\Controllers\Admin\StaffController::class, 'restore']);
 });
