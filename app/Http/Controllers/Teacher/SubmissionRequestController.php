@@ -537,7 +537,7 @@ class SubmissionRequestController extends Controller
             'submission_code' => $sub->submission_code,
             'original_name' => $sub->original_name,
             'file_url' => $sub->file_path
-                ? asset('storage/' . ltrim($sub->file_path, '/'))
+                ? '/storage/' . ltrim($sub->file_path, '/')
                 : null,
             'file_size' => $sub->file_size,
             'formatted_size' => $sub->formatted_size,
@@ -555,7 +555,7 @@ class SubmissionRequestController extends Controller
                 'version_number' => $v->version_number,
                 'original_name' => $v->original_name,
                 'file_url' => $v->file_path
-                    ? asset('storage/' . ltrim($v->file_path, '/'))
+                    ? '/storage/' . ltrim($v->file_path, '/')
                     : null,
                 'status' => $v->status,
                 'revision_note' => $v->revision_note,

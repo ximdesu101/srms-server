@@ -69,15 +69,19 @@ class DocumentSubmissionController extends Controller
 
     public function metrics(): JsonResponse
     {
-        $base = DocumentSubmission::query();
+        // Single GROUP BY replaces 6 separate COUNT queries.
+        $counts = DocumentSubmission::query()
+            ->selectRaw('status, COUNT(*) as cnt')
+            ->groupBy('status')
+            ->pluck('cnt', 'status');
 
         return response()->json([
-            'total' => (clone $base)->count(),
-            'submitted' => (clone $base)->where('status', DocumentSubmission::STATUS_SUBMITTED)->count(),
-            'under_review' => (clone $base)->where('status', DocumentSubmission::STATUS_UNDER_REVIEW)->count(),
-            'revision_required' => (clone $base)->where('status', DocumentSubmission::STATUS_REVISION_REQUIRED)->count(),
-            'resubmitted' => (clone $base)->where('status', DocumentSubmission::STATUS_RESUBMITTED)->count(),
-            'approved' => (clone $base)->where('status', DocumentSubmission::STATUS_APPROVED)->count(),
+            'total'             => $counts->sum(),
+            'submitted'         => (int) ($counts[DocumentSubmission::STATUS_SUBMITTED]         ?? 0),
+            'under_review'      => (int) ($counts[DocumentSubmission::STATUS_UNDER_REVIEW]      ?? 0),
+            'revision_required' => (int) ($counts[DocumentSubmission::STATUS_REVISION_REQUIRED] ?? 0),
+            'resubmitted'       => (int) ($counts[DocumentSubmission::STATUS_RESUBMITTED]       ?? 0),
+            'approved'          => (int) ($counts[DocumentSubmission::STATUS_APPROVED]          ?? 0),
         ]);
     }
 
@@ -317,7 +321,7 @@ class DocumentSubmissionController extends Controller
             'document_name' => $sr?->document_name ?? $item->document_name,
             'original_name' => $item->original_name,
             'file_url' => $item->file_path
-                ? asset('storage/' . ltrim($item->file_path, '/'))
+                ? '/storage/' . ltrim($item->file_path, '/')
                 : null,
             'formatted_size' => $item->formatted_size,
             'mime_type' => $item->mime_type,
@@ -335,7 +339,7 @@ class DocumentSubmissionController extends Controller
                 'version_number' => $v->version_number,
                 'original_name' => $v->original_name,
                 'file_url' => $v->file_path
-                    ? asset('storage/' . ltrim($v->file_path, '/'))
+                    ? '/storage/' . ltrim($v->file_path, '/')
                     : null,
                 'status' => $v->status,
                 'revision_note' => $v->revision_note,

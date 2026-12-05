@@ -59,6 +59,8 @@ class ReportService
 
     /**
      * Summary metrics for cards and overall report.
+     *
+     * Replaces 24 individual COUNT queries with 5 GROUP BY queries.
      */
     public function getSummaryMetrics(?Carbon $from = null, ?Carbon $to = null): array
     {
@@ -74,40 +76,46 @@ class ReportService
         $this->applyDateFilter($docReqQuery, $from, $to);
         $this->applyDateFilter($subReqQuery, $from, $to);
 
+        $teacherCounts  = (clone $teacherQuery)->selectRaw('status, COUNT(*) as cnt')->groupBy('status')->pluck('cnt', 'status');
+        $staffCounts    = (clone $staffQuery)->selectRaw('status, COUNT(*) as cnt')->groupBy('status')->pluck('cnt', 'status');
+        $templateCounts = (clone $templateQuery)->selectRaw('status, COUNT(*) as cnt')->groupBy('status')->pluck('cnt', 'status');
+        $docCounts      = (clone $docReqQuery)->selectRaw('status, COUNT(*) as cnt')->groupBy('status')->pluck('cnt', 'status');
+        $subCounts      = (clone $subReqQuery)->selectRaw('status, COUNT(*) as cnt')->groupBy('status')->pluck('cnt', 'status');
+
         return [
             'teachers' => [
-                'total' => (clone $teacherQuery)->count(),
-                'active' => (clone $teacherQuery)->where('status', 'active')->count(),
-                'inactive' => (clone $teacherQuery)->where('status', 'inactive')->count(),
-                'pending' => (clone $teacherQuery)->where('status', 'pending')->count(),
+                'total'    => $teacherCounts->sum(),
+                'active'   => (int) ($teacherCounts['active']   ?? 0),
+                'inactive' => (int) ($teacherCounts['inactive'] ?? 0),
+                'pending'  => (int) ($teacherCounts['pending']  ?? 0),
             ],
             'staff' => [
-                'total' => (clone $staffQuery)->count(),
-                'active' => (clone $staffQuery)->where('status', 'active')->count(),
-                'inactive' => (clone $staffQuery)->where('status', 'inactive')->count(),
-                'pending' => (clone $staffQuery)->where('status', 'pending')->count(),
+                'total'    => $staffCounts->sum(),
+                'active'   => (int) ($staffCounts['active']   ?? 0),
+                'inactive' => (int) ($staffCounts['inactive'] ?? 0),
+                'pending'  => (int) ($staffCounts['pending']  ?? 0),
             ],
             'school_records' => [
-                'total' => (clone $templateQuery)->count(),
-                'current' => (clone $templateQuery)->where('status', SchoolFormTemplate::STATUS_CURRENT)->count(),
-                'archived' => (clone $templateQuery)->where('status', SchoolFormTemplate::STATUS_ARCHIVED)->count(),
+                'total'    => $templateCounts->sum(),
+                'current'  => (int) ($templateCounts[SchoolFormTemplate::STATUS_CURRENT]   ?? 0),
+                'archived' => (int) ($templateCounts[SchoolFormTemplate::STATUS_ARCHIVED]  ?? 0),
             ],
             'document_requests' => [
-                'total' => (clone $docReqQuery)->count(),
-                'pending' => (clone $docReqQuery)->where('status', DocumentRequest::STATUS_PENDING)->count(),
-                'acknowledged' => (clone $docReqQuery)->where('status', DocumentRequest::STATUS_ACKNOWLEDGED)->count(),
-                'processing' => (clone $docReqQuery)->where('status', DocumentRequest::STATUS_PROCESSING)->count(),
-                'fulfilled' => (clone $docReqQuery)->where('status', DocumentRequest::STATUS_FULFILLED)->count(),
-                'unavailable' => (clone $docReqQuery)->where('status', DocumentRequest::STATUS_UNAVAILABLE)->count(),
-                'cancelled' => (clone $docReqQuery)->where('status', DocumentRequest::STATUS_CANCELLED)->count(),
+                'total'        => $docCounts->sum(),
+                'pending'      => (int) ($docCounts[DocumentRequest::STATUS_PENDING]      ?? 0),
+                'acknowledged' => (int) ($docCounts[DocumentRequest::STATUS_ACKNOWLEDGED] ?? 0),
+                'processing'   => (int) ($docCounts[DocumentRequest::STATUS_PROCESSING]   ?? 0),
+                'fulfilled'    => (int) ($docCounts[DocumentRequest::STATUS_FULFILLED]    ?? 0),
+                'unavailable'  => (int) ($docCounts[DocumentRequest::STATUS_UNAVAILABLE]  ?? 0),
+                'cancelled'    => (int) ($docCounts[DocumentRequest::STATUS_CANCELLED]    ?? 0),
             ],
             'submission_requests' => [
-                'total' => (clone $subReqQuery)->count(),
-                'requested' => (clone $subReqQuery)->where('status', SubmissionRequest::STATUS_REQUESTED)->count(),
-                'acknowledged' => (clone $subReqQuery)->where('status', SubmissionRequest::STATUS_ACKNOWLEDGED)->count(),
-                'submitted' => (clone $subReqQuery)->where('status', SubmissionRequest::STATUS_SUBMITTED)->count(),
-                'overdue' => (clone $subReqQuery)->where('status', SubmissionRequest::STATUS_OVERDUE)->count(),
-                'cancelled' => (clone $subReqQuery)->where('status', SubmissionRequest::STATUS_CANCELLED)->count(),
+                'total'        => $subCounts->sum(),
+                'requested'    => (int) ($subCounts[SubmissionRequest::STATUS_REQUESTED]    ?? 0),
+                'acknowledged' => (int) ($subCounts[SubmissionRequest::STATUS_ACKNOWLEDGED] ?? 0),
+                'submitted'    => (int) ($subCounts[SubmissionRequest::STATUS_SUBMITTED]    ?? 0),
+                'overdue'      => (int) ($subCounts[SubmissionRequest::STATUS_OVERDUE]      ?? 0),
+                'cancelled'    => (int) ($subCounts[SubmissionRequest::STATUS_CANCELLED]    ?? 0),
             ],
         ];
     }

@@ -329,7 +329,7 @@ class DocumentRequestController extends Controller
             'created_at'      => $item->created_at?->toIso8601String(),
             'file' => $item->file_path ? [
                 'original_name'  => $item->file_original_name,
-                'file_url'       => asset('storage/' . ltrim($item->file_path, '/')),
+                'file_url'       => '/storage/' . ltrim($item->file_path, '/'),
                 'formatted_size' => $item->formatted_size,
                 'mime_type'      => $item->file_mime_type,
             ] : null,

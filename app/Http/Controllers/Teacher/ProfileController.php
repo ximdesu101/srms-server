@@ -194,7 +194,7 @@ class ProfileController extends Controller
             'contact_number'        => $teacher->contact_number,
             'username'              => $teacher->username,
             'profile_picture'       => $teacher->profile_picture
-                ? Storage::disk('public')->url($teacher->profile_picture)
+                ? '/storage/' . ltrim($teacher->profile_picture, '/')
                 : null,
             'status'                => $teacher->status,
             'activated_at'          => $teacher->activated_at,

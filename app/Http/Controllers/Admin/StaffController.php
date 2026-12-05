@@ -189,11 +189,17 @@ class StaffController extends Controller
 
     public function metrics(): JsonResponse
     {
+        // Single GROUP BY replaces 5 separate COUNT queries.
+        $counts = Staff::withoutTrashed()
+            ->selectRaw('status, COUNT(*) as cnt')
+            ->groupBy('status')
+            ->pluck('cnt', 'status');
+
         return response()->json([
-            'total'    => Staff::count(),
-            'active'   => Staff::where('status', 'active')->count(),
-            'inactive' => Staff::where('status', 'inactive')->count(),
-            'pending'  => Staff::where('status', 'pending')->count(),
+            'total'    => $counts->sum(),
+            'active'   => (int) ($counts['active']   ?? 0),
+            'inactive' => (int) ($counts['inactive'] ?? 0),
+            'pending'  => (int) ($counts['pending']  ?? 0),
             'trashed'  => Staff::onlyTrashed()->count(),
         ]);
     }

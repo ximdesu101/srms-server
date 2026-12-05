@@ -86,19 +86,22 @@ class DocumentRequestController extends Controller
      */
     public function metrics(): JsonResponse
     {
-        $base = DocumentRequest::query();
+        // Single GROUP BY replaces 7 separate COUNT queries.
+        $counts = DocumentRequest::query()
+            ->selectRaw('status, COUNT(*) as cnt')
+            ->groupBy('status')
+            ->pluck('cnt', 'status');
+
+        $excludedFromTotal = [DocumentRequest::STATUS_DRAFT, DocumentRequest::STATUS_CANCELLED];
 
         return response()->json([
-            'total'        => (clone $base)->whereNotIn('status', [
-                DocumentRequest::STATUS_DRAFT,
-                DocumentRequest::STATUS_CANCELLED,
-            ])->count(),
-            'pending'      => (clone $base)->where('status', DocumentRequest::STATUS_PENDING)->count(),
-            'acknowledged' => (clone $base)->where('status', DocumentRequest::STATUS_ACKNOWLEDGED)->count(),
-            'processing'   => (clone $base)->where('status', DocumentRequest::STATUS_PROCESSING)->count(),
-            'fulfilled'    => (clone $base)->where('status', DocumentRequest::STATUS_FULFILLED)->count(),
-            'unavailable'  => (clone $base)->where('status', DocumentRequest::STATUS_UNAVAILABLE)->count(),
-            'cancelled'    => (clone $base)->where('status', DocumentRequest::STATUS_CANCELLED)->count(),
+            'total'        => $counts->except($excludedFromTotal)->sum(),
+            'pending'      => (int) ($counts[DocumentRequest::STATUS_PENDING]      ?? 0),
+            'acknowledged' => (int) ($counts[DocumentRequest::STATUS_ACKNOWLEDGED] ?? 0),
+            'processing'   => (int) ($counts[DocumentRequest::STATUS_PROCESSING]   ?? 0),
+            'fulfilled'    => (int) ($counts[DocumentRequest::STATUS_FULFILLED]    ?? 0),
+            'unavailable'  => (int) ($counts[DocumentRequest::STATUS_UNAVAILABLE]  ?? 0),
+            'cancelled'    => (int) ($counts[DocumentRequest::STATUS_CANCELLED]    ?? 0),
         ]);
     }
 
@@ -508,7 +511,7 @@ class DocumentRequestController extends Controller
             // File info (only when fulfilled)
             'file' => $item->file_path ? [
                 'original_name'  => $item->file_original_name,
-                'file_url'       => asset('storage/' . ltrim($item->file_path, '/')),
+                'file_url'       => '/storage/' . ltrim($item->file_path, '/'),
                 'formatted_size' => $item->formatted_size,
                 'mime_type'      => $item->file_mime_type,
             ] : null,

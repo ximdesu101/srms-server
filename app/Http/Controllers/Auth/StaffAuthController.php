@@ -244,7 +244,7 @@ class StaffAuthController extends Controller
             'prc_specialization'    => $staff->prc_specialization,
             'username'              => $staff->username,
             'profile_picture'       => $staff->profile_picture
-                ? \Illuminate\Support\Facades\Storage::disk('public')->url($staff->profile_picture)
+                ? '/storage/' . ltrim($staff->profile_picture, '/')
                 : null,
             'status'                => $staff->status,
             'activated_at'          => $staff->activated_at,

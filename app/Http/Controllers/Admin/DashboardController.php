@@ -230,29 +230,46 @@ class DashboardController extends Controller
             ->whereDate('due_date', '<', now()->toDateString())
             ->update(['status' => SubmissionRequest::STATUS_OVERDUE]);
 
+        // Single GROUP BY query per model — replaces N individual COUNT queries.
+        $teacherCounts = Teacher::query()
+            ->selectRaw('status, COUNT(*) as cnt')
+            ->groupBy('status')
+            ->pluck('cnt', 'status');
+
+        $subCounts = SubmissionRequest::query()
+            ->where('status', '!=', SubmissionRequest::STATUS_DRAFT)
+            ->selectRaw('status, COUNT(*) as cnt')
+            ->groupBy('status')
+            ->pluck('cnt', 'status');
+
+        $docCounts = DocumentRequest::query()
+            ->selectRaw('status, COUNT(*) as cnt')
+            ->groupBy('status')
+            ->pluck('cnt', 'status');
+
         return response()->json([
             'teachers' => [
-                'total'    => Teacher::count(),
-                'active'   => Teacher::where('status', 'active')->count(),
-                'inactive' => Teacher::where('status', 'inactive')->count(),
-                'pending'  => Teacher::where('status', 'pending')->count(),
+                'total'    => $teacherCounts->sum(),
+                'active'   => (int) ($teacherCounts['active']   ?? 0),
+                'inactive' => (int) ($teacherCounts['inactive'] ?? 0),
+                'pending'  => (int) ($teacherCounts['pending']  ?? 0),
             ],
             'submissions' => [
-                'total'        => SubmissionRequest::where('status', '!=', SubmissionRequest::STATUS_DRAFT)->count(),
-                'requested'    => SubmissionRequest::where('status', SubmissionRequest::STATUS_REQUESTED)->count(),
-                'acknowledged' => SubmissionRequest::where('status', SubmissionRequest::STATUS_ACKNOWLEDGED)->count(),
-                'submitted'    => SubmissionRequest::where('status', SubmissionRequest::STATUS_SUBMITTED)->count(),
-                'overdue'      => SubmissionRequest::where('status', SubmissionRequest::STATUS_OVERDUE)->count(),
-                'cancelled'    => SubmissionRequest::where('status', SubmissionRequest::STATUS_CANCELLED)->count(),
+                'total'        => $subCounts->sum(),
+                'requested'    => (int) ($subCounts[SubmissionRequest::STATUS_REQUESTED]    ?? 0),
+                'acknowledged' => (int) ($subCounts[SubmissionRequest::STATUS_ACKNOWLEDGED] ?? 0),
+                'submitted'    => (int) ($subCounts[SubmissionRequest::STATUS_SUBMITTED]    ?? 0),
+                'overdue'      => (int) ($subCounts[SubmissionRequest::STATUS_OVERDUE]      ?? 0),
+                'cancelled'    => (int) ($subCounts[SubmissionRequest::STATUS_CANCELLED]    ?? 0),
             ],
             'documents' => [
-                'total'        => DocumentRequest::count(),
-                'pending'      => DocumentRequest::where('status', DocumentRequest::STATUS_PENDING)->count(),
-                'acknowledged' => DocumentRequest::where('status', DocumentRequest::STATUS_ACKNOWLEDGED)->count(),
-                'processing'   => DocumentRequest::where('status', DocumentRequest::STATUS_PROCESSING)->count(),
-                'fulfilled'    => DocumentRequest::where('status', DocumentRequest::STATUS_FULFILLED)->count(),
-                'unavailable'  => DocumentRequest::where('status', DocumentRequest::STATUS_UNAVAILABLE)->count(),
-                'cancelled'    => DocumentRequest::where('status', DocumentRequest::STATUS_CANCELLED)->count(),
+                'total'        => $docCounts->sum(),
+                'pending'      => (int) ($docCounts[DocumentRequest::STATUS_PENDING]      ?? 0),
+                'acknowledged' => (int) ($docCounts[DocumentRequest::STATUS_ACKNOWLEDGED] ?? 0),
+                'processing'   => (int) ($docCounts[DocumentRequest::STATUS_PROCESSING]   ?? 0),
+                'fulfilled'    => (int) ($docCounts[DocumentRequest::STATUS_FULFILLED]    ?? 0),
+                'unavailable'  => (int) ($docCounts[DocumentRequest::STATUS_UNAVAILABLE]  ?? 0),
+                'cancelled'    => (int) ($docCounts[DocumentRequest::STATUS_CANCELLED]    ?? 0),
             ],
         ]);
     }

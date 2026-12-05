@@ -173,11 +173,17 @@ class TeacherController extends Controller
 
     public function metrics(): JsonResponse
     {
+        // Single GROUP BY replaces 5 separate COUNT queries.
+        $counts = Teacher::withoutTrashed()
+            ->selectRaw('status, COUNT(*) as cnt')
+            ->groupBy('status')
+            ->pluck('cnt', 'status');
+
         return response()->json([
-            'total'    => Teacher::count(),
-            'active'   => Teacher::where('status', 'active')->count(),
-            'inactive' => Teacher::where('status', 'inactive')->count(),
-            'pending'  => Teacher::where('status', 'pending')->count(),
+            'total'    => $counts->sum(),
+            'active'   => (int) ($counts['active']   ?? 0),
+            'inactive' => (int) ($counts['inactive'] ?? 0),
+            'pending'  => (int) ($counts['pending']  ?? 0),
             'trashed'  => Teacher::onlyTrashed()->count(),
         ]);
     }

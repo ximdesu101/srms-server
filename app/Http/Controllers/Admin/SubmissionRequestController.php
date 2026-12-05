@@ -83,10 +83,6 @@ class SubmissionRequestController extends Controller
 
         $requests = $query->paginate(10);
 
-        foreach ($requests->items() as $item) {
-            $item->refreshOverdueStatus();
-        }
-
         $requests->getCollection()->transform(function (SubmissionRequest $item) {
             return $this->formatRequest($item);
         });
@@ -104,22 +100,20 @@ class SubmissionRequestController extends Controller
             ->whereDate('due_date', '<', now()->toDateString())
             ->update(['status' => SubmissionRequest::STATUS_OVERDUE]);
 
-        $total = SubmissionRequest::where('status', '!=', SubmissionRequest::STATUS_DRAFT)->count();
-        $draft = SubmissionRequest::where('status', SubmissionRequest::STATUS_DRAFT)->count();
-        $requested = SubmissionRequest::where('status', SubmissionRequest::STATUS_REQUESTED)->count();
-        $acknowledged = SubmissionRequest::where('status', SubmissionRequest::STATUS_ACKNOWLEDGED)->count();
-        $submitted = SubmissionRequest::where('status', SubmissionRequest::STATUS_SUBMITTED)->count();
-        $overdue = SubmissionRequest::where('status', SubmissionRequest::STATUS_OVERDUE)->count();
-        $cancelled = SubmissionRequest::where('status', SubmissionRequest::STATUS_CANCELLED)->count();
+        // Single GROUP BY replaces 7 separate COUNT queries.
+        $counts = SubmissionRequest::query()
+            ->selectRaw('status, COUNT(*) as cnt')
+            ->groupBy('status')
+            ->pluck('cnt', 'status');
 
         return response()->json([
-            'total' => $total,
-            'draft' => $draft,
-            'requested' => $requested,
-            'acknowledged' => $acknowledged,
-            'submitted' => $submitted,
-            'overdue' => $overdue,
-            'cancelled' => $cancelled,
+            'total'        => $counts->except([SubmissionRequest::STATUS_DRAFT])->sum(),
+            'draft'        => (int) ($counts[SubmissionRequest::STATUS_DRAFT]        ?? 0),
+            'requested'    => (int) ($counts[SubmissionRequest::STATUS_REQUESTED]    ?? 0),
+            'acknowledged' => (int) ($counts[SubmissionRequest::STATUS_ACKNOWLEDGED] ?? 0),
+            'submitted'    => (int) ($counts[SubmissionRequest::STATUS_SUBMITTED]    ?? 0),
+            'overdue'      => (int) ($counts[SubmissionRequest::STATUS_OVERDUE]      ?? 0),
+            'cancelled'    => (int) ($counts[SubmissionRequest::STATUS_CANCELLED]    ?? 0),
         ]);
     }
 

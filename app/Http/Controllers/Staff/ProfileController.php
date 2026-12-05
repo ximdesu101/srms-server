@@ -182,7 +182,7 @@ class ProfileController extends Controller
             'prc_specialization'    => $staff->prc_specialization,
             'username'              => $staff->username,
             'profile_picture'       => $staff->profile_picture
-                ? Storage::disk('public')->url($staff->profile_picture)
+                ? '/storage/' . ltrim($staff->profile_picture, '/')
                 : null,
             'status'                => $staff->status,
             'activated_at'          => $staff->activated_at,
