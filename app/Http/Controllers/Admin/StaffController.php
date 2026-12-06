@@ -7,6 +7,7 @@ use App\Models\Admin\Staff;
 use App\Models\AuditLog;
 use App\Services\ActivationCodeService;
 use App\Services\AuditLogService;
+use App\Services\RecoveryCodeService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Validator;
@@ -432,6 +433,43 @@ class StaffController extends Controller
 
         return response()->json([
             'staff' => $this->staffResource($staff),
+        ]);
+    }
+
+    /**
+     * Regenerate recovery codes for a staff member (admin fallback).
+     * Invalidates unused codes and returns a fresh set (shown once).
+     */
+    public function regenerateRecoveryCodes(Request $request, Staff $staff, RecoveryCodeService $recoveryCodes): JsonResponse
+    {
+        if ($staff->status !== 'active') {
+            return response()->json([
+                'message' => 'Recovery codes can only be regenerated for active accounts.',
+            ], 422);
+        }
+
+        $codes = $recoveryCodes->generateForStaff($staff->id);
+
+        AuditLogService::log(
+            actor: $request->user('admin'),
+            role: AuditLog::ROLE_ADMIN,
+            action: AuditLog::ACT_STAFF_RECOVERY_CODES_REGENERATED,
+            category: AuditLog::CAT_USER_MGMT,
+            description: 'Admin regenerated recovery codes for staff "' . trim($staff->first_name . ' ' . $staff->last_name) . '" (' . $staff->staff_id . ').',
+            subject: $staff,
+            subjectLabel: $staff->staff_id,
+            metadata: ['count' => count($codes)],
+        );
+
+        return response()->json([
+            'message' => 'Recovery codes regenerated successfully.',
+            'recovery_codes' => $codes,
+            'staff' => [
+                'id' => $staff->id,
+                'staff_id' => $staff->staff_id,
+                'first_name' => $staff->first_name,
+                'last_name' => $staff->last_name,
+            ],
         ]);
     }
 

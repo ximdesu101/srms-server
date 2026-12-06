@@ -60,6 +60,11 @@ class Teacher extends Authenticatable
         return $this->hasMany(TeacherActivationCode::class);
     }
 
+    public function passwordResetCodes()
+    {
+        return $this->hasMany(TeacherPasswordResetCode::class);
+    }
+
     public function notifications()
     {
         return $this->morphMany(\App\Models\Notification::class, 'notifiable')->orderByDesc('created_at');

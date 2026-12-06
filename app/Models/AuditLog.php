@@ -36,6 +36,16 @@ class AuditLog extends Model
     public const ACT_STAFF_LOGOUT         = 'staff.logout';
     public const ACT_STAFF_ACTIVATED      = 'staff.activated';
 
+    // Password recovery / reset
+    public const ACT_TEACHER_RECOVERY_CODES_GENERATED   = 'teacher.recovery_codes.generated';
+    public const ACT_TEACHER_RECOVERY_CODES_REGENERATED = 'teacher.recovery_codes.regenerated';
+    public const ACT_TEACHER_PASSWORD_RESET             = 'teacher.password_reset';
+    public const ACT_TEACHER_PASSWORD_RESET_FAILED      = 'teacher.password_reset.failed';
+    public const ACT_STAFF_RECOVERY_CODES_GENERATED     = 'staff.recovery_codes.generated';
+    public const ACT_STAFF_RECOVERY_CODES_REGENERATED   = 'staff.recovery_codes.regenerated';
+    public const ACT_STAFF_PASSWORD_RESET               = 'staff.password_reset';
+    public const ACT_STAFF_PASSWORD_RESET_FAILED        = 'staff.password_reset.failed';
+
     // User management (admin)
     public const ACT_TEACHER_CREATED      = 'teacher.created';
     public const ACT_TEACHER_UPDATED      = 'teacher.updated';

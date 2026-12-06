@@ -8,6 +8,7 @@ use App\Models\Admin\Teacher;
 use App\Models\AuditLog;
 use App\Services\ActivationCodeService;
 use App\Services\AuditLogService;
+use App\Services\RecoveryCodeService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Validator;
@@ -430,6 +431,43 @@ class TeacherController extends Controller
 
         return response()->json([
             'teacher' => $this->teacherResource($teacher),
+        ]);
+    }
+
+    /**
+     * Regenerate recovery codes for a teacher (admin fallback).
+     * Invalidates unused codes and returns a fresh set (shown once).
+     */
+    public function regenerateRecoveryCodes(Request $request, Teacher $teacher, RecoveryCodeService $recoveryCodes): JsonResponse
+    {
+        if ($teacher->status !== 'active') {
+            return response()->json([
+                'message' => 'Recovery codes can only be regenerated for active accounts.',
+            ], 422);
+        }
+
+        $codes = $recoveryCodes->generateForTeacher($teacher->id);
+
+        AuditLogService::log(
+            actor: $request->user('admin'),
+            role: AuditLog::ROLE_ADMIN,
+            action: AuditLog::ACT_TEACHER_RECOVERY_CODES_REGENERATED,
+            category: AuditLog::CAT_USER_MGMT,
+            description: 'Admin regenerated recovery codes for teacher "' . trim($teacher->first_name . ' ' . $teacher->last_name) . '" (' . $teacher->teacher_id . ').',
+            subject: $teacher,
+            subjectLabel: $teacher->teacher_id,
+            metadata: ['count' => count($codes)],
+        );
+
+        return response()->json([
+            'message' => 'Recovery codes regenerated successfully.',
+            'recovery_codes' => $codes,
+            'teacher' => [
+                'id' => $teacher->id,
+                'teacher_id' => $teacher->teacher_id,
+                'first_name' => $teacher->first_name,
+                'last_name' => $teacher->last_name,
+            ],
         ]);
     }
 

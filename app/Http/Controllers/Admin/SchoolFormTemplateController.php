@@ -94,7 +94,7 @@ class SchoolFormTemplateController extends Controller
         $lowerCodes = array_map('strtolower', $formCodes);
 
         $approvedRows = DocumentSubmission::query()
-            ->where('status', DocumentSubmission::STATUS_APPROVED)
+            ->where('document_submissions.status', DocumentSubmission::STATUS_APPROVED)
             ->join('submission_requests', 'document_submissions.submission_request_id', '=', 'submission_requests.id')
             ->where(function ($q) use ($lowerCodes) {
                 foreach ($lowerCodes as $code) {

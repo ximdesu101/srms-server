@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\TeacherController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Auth\AdminAuthController;
 use App\Http\Controllers\Auth\TeacherAuthController;
+use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
 use App\Http\Controllers\Teacher\DocumentRequestController as TeacherDocumentRequestController;
 use App\Http\Controllers\Teacher\NotificationController as TeacherNotificationController;
 use App\Http\Controllers\Teacher\ProfileController as TeacherProfileController;
@@ -65,6 +66,7 @@ Route::prefix('admin/teachers')->middleware('auth:admin')->group(function () {
     Route::put('/{teacher}', [TeacherController::class, 'update']);
     Route::delete('/{teacher}', [TeacherController::class, 'destroy']);
     Route::patch('/{teacher}/toggle-status', [TeacherController::class, 'toggleStatus']);
+    Route::post('/{teacher}/recovery-codes/regenerate', [TeacherController::class, 'regenerateRecoveryCodes']);
     Route::post('/{id}/restore', [TeacherController::class, 'restore']);
 });
 
@@ -132,11 +134,16 @@ Route::prefix('teacher')->group(function () {
     Route::get('/lookup/{teacherId}', [TeacherAuthController::class, 'lookup']);
     Route::post('/activate', [TeacherAuthController::class, 'activate']);
     Route::post('/login', [TeacherAuthController::class, 'login']);
+    Route::get('/reset-lookup/{teacherId}', [TeacherAuthController::class, 'resetLookup']);
+    Route::post('/reset-password', [TeacherAuthController::class, 'resetPassword'])->middleware('throttle:5,1');
 
     // Protected
     Route::middleware('auth:teacher')->group(function () {
         Route::get('/me', [TeacherAuthController::class, 'me']);
         Route::post('/logout', [TeacherAuthController::class, 'logout']);
+
+        // Dashboard calendar
+        Route::get('/dashboard/calendar-events', [TeacherDashboardController::class, 'calendarEvents']);
 
         // Teacher profile (self-service)
         Route::put('/profile', [TeacherProfileController::class, 'update']);
@@ -208,6 +215,8 @@ Route::prefix('staff')->group(function () {
     Route::post('/login', [\App\Http\Controllers\Auth\StaffAuthController::class, 'login']);
     Route::get('/lookup/{staffId}', [\App\Http\Controllers\Auth\StaffAuthController::class, 'lookup']);
     Route::post('/activate', [\App\Http\Controllers\Auth\StaffAuthController::class, 'activate']);
+    Route::get('/reset-lookup/{staffId}', [\App\Http\Controllers\Auth\StaffAuthController::class, 'resetLookup']);
+    Route::post('/reset-password', [\App\Http\Controllers\Auth\StaffAuthController::class, 'resetPassword'])->middleware('throttle:5,1');
 
     // Protected
     Route::middleware('auth:staff')->group(function () {
@@ -230,5 +239,6 @@ Route::prefix('admin/staffs')->middleware('auth:admin')->group(function () {
     Route::put('/{staff}', [\App\Http\Controllers\Admin\StaffController::class, 'update']);
     Route::delete('/{staff}', [\App\Http\Controllers\Admin\StaffController::class, 'destroy']);
     Route::patch('/{staff}/toggle-status', [\App\Http\Controllers\Admin\StaffController::class, 'toggleStatus']);
+    Route::post('/{staff}/recovery-codes/regenerate', [\App\Http\Controllers\Admin\StaffController::class, 'regenerateRecoveryCodes']);
     Route::post('/{id}/restore', [\App\Http\Controllers\Admin\StaffController::class, 'restore']);
 });

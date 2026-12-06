@@ -60,6 +60,11 @@ class Staff extends Authenticatable
         return $this->hasMany(StaffActivationCode::class);
     }
 
+    public function passwordResetCodes()
+    {
+        return $this->hasMany(StaffPasswordResetCode::class);
+    }
+
     public function notifications()
     {
         return $this->morphMany(\App\Models\Notification::class, 'notifiable')->orderByDesc('created_at');
