@@ -263,13 +263,13 @@ class DashboardController extends Controller
                 'cancelled'    => (int) ($subCounts[SubmissionRequest::STATUS_CANCELLED]    ?? 0),
             ],
             'documents' => [
-                'total'        => $docCounts->sum(),
-                'pending'      => (int) ($docCounts[DocumentRequest::STATUS_PENDING]      ?? 0),
-                'acknowledged' => (int) ($docCounts[DocumentRequest::STATUS_ACKNOWLEDGED] ?? 0),
-                'processing'   => (int) ($docCounts[DocumentRequest::STATUS_PROCESSING]   ?? 0),
-                'fulfilled'    => (int) ($docCounts[DocumentRequest::STATUS_FULFILLED]    ?? 0),
-                'unavailable'  => (int) ($docCounts[DocumentRequest::STATUS_UNAVAILABLE]  ?? 0),
-                'cancelled'    => (int) ($docCounts[DocumentRequest::STATUS_CANCELLED]    ?? 0),
+                'total'       => $docCounts->sum(),
+                'pending'     => (int) ($docCounts[DocumentRequest::STATUS_PENDING]     ?? 0),
+                'processing'  => (int) ($docCounts[DocumentRequest::STATUS_PROCESSING]  ?? 0)
+                    + (int) ($docCounts[DocumentRequest::STATUS_ACKNOWLEDGED] ?? 0),
+                'fulfilled'   => (int) ($docCounts[DocumentRequest::STATUS_FULFILLED]   ?? 0),
+                'unavailable' => (int) ($docCounts[DocumentRequest::STATUS_UNAVAILABLE] ?? 0),
+                'cancelled'   => (int) ($docCounts[DocumentRequest::STATUS_CANCELLED]   ?? 0),
             ],
         ]);
     }

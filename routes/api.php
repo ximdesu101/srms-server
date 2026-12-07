@@ -186,7 +186,6 @@ Route::prefix('admin/document-requests')->middleware('auth:admin,staff')->group(
     Route::get('/metrics', [AdminDocumentRequestController::class, 'metrics']);
     Route::get('/', [AdminDocumentRequestController::class, 'index']);
     Route::get('/{documentRequest}', [AdminDocumentRequestController::class, 'show']);
-    Route::post('/{documentRequest}/acknowledge', [AdminDocumentRequestController::class, 'acknowledge']);
     Route::post('/{documentRequest}/processing', [AdminDocumentRequestController::class, 'markProcessing']);
     Route::post('/{documentRequest}/fulfill', [AdminDocumentRequestController::class, 'fulfill']);
     Route::post('/{documentRequest}/unavailable', [AdminDocumentRequestController::class, 'markUnavailable']);

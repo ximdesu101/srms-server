@@ -169,7 +169,8 @@ class DocumentRequestController extends Controller
     }
 
     /**
-     * Cancel a document request (teacher side — only while Pending or Acknowledged).
+     * Cancel a document request (teacher side — only while Pending).
+     * Legacy Acknowledged requests are also accepted for compatibility.
      */
     public function cancel(Request $request, DocumentRequest $documentRequest): JsonResponse
     {
@@ -181,10 +182,10 @@ class DocumentRequestController extends Controller
 
         if (! in_array($documentRequest->status, [
             DocumentRequest::STATUS_PENDING,
-            DocumentRequest::STATUS_ACKNOWLEDGED,
+            DocumentRequest::STATUS_ACKNOWLEDGED, // legacy
         ], true)) {
             return response()->json([
-                'message' => 'Only pending or acknowledged requests can be cancelled.',
+                'message' => 'Only pending requests can be cancelled.',
             ], 422);
         }
 

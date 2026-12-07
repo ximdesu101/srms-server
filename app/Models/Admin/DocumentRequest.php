@@ -11,7 +11,7 @@ class DocumentRequest extends Model
 
     public const STATUS_DRAFT        = 'Draft';
     public const STATUS_PENDING      = 'Pending';
-    public const STATUS_ACKNOWLEDGED = 'Acknowledged';
+    public const STATUS_ACKNOWLEDGED = 'Acknowledged'; // legacy: merged into Processing
     public const STATUS_PROCESSING   = 'Processing';
     public const STATUS_FULFILLED    = 'Fulfilled';
     public const STATUS_UNAVAILABLE  = 'Unavailable';
@@ -20,7 +20,6 @@ class DocumentRequest extends Model
     public const STATUSES = [
         self::STATUS_DRAFT,
         self::STATUS_PENDING,
-        self::STATUS_ACKNOWLEDGED,
         self::STATUS_PROCESSING,
         self::STATUS_FULFILLED,
         self::STATUS_UNAVAILABLE,

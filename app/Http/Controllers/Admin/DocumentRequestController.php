@@ -94,14 +94,17 @@ class DocumentRequestController extends Controller
 
         $excludedFromTotal = [DocumentRequest::STATUS_DRAFT, DocumentRequest::STATUS_CANCELLED];
 
+        // "Acknowledged" is merged into "Processing" (legacy records counted as Processing).
+        $processing = (int) ($counts[DocumentRequest::STATUS_PROCESSING] ?? 0)
+            + (int) ($counts[DocumentRequest::STATUS_ACKNOWLEDGED] ?? 0);
+
         return response()->json([
-            'total'        => $counts->except($excludedFromTotal)->sum(),
-            'pending'      => (int) ($counts[DocumentRequest::STATUS_PENDING]      ?? 0),
-            'acknowledged' => (int) ($counts[DocumentRequest::STATUS_ACKNOWLEDGED] ?? 0),
-            'processing'   => (int) ($counts[DocumentRequest::STATUS_PROCESSING]   ?? 0),
-            'fulfilled'    => (int) ($counts[DocumentRequest::STATUS_FULFILLED]    ?? 0),
-            'unavailable'  => (int) ($counts[DocumentRequest::STATUS_UNAVAILABLE]  ?? 0),
-            'cancelled'    => (int) ($counts[DocumentRequest::STATUS_CANCELLED]    ?? 0),
+            'total'       => $counts->except($excludedFromTotal)->sum(),
+            'pending'     => (int) ($counts[DocumentRequest::STATUS_PENDING]     ?? 0),
+            'processing'  => $processing,
+            'fulfilled'   => (int) ($counts[DocumentRequest::STATUS_FULFILLED]   ?? 0),
+            'unavailable' => (int) ($counts[DocumentRequest::STATUS_UNAVAILABLE] ?? 0),
+            'cancelled'   => (int) ($counts[DocumentRequest::STATUS_CANCELLED]   ?? 0),
         ]);
     }
 
@@ -117,60 +120,6 @@ class DocumentRequestController extends Controller
         ]);
     }
 
-    /**
-     * Acknowledge a pending request — signals the teacher that the admin has seen it.
-     */
-    public function acknowledge(Request $request, DocumentRequest $documentRequest): JsonResponse
-    {
-        if ($documentRequest->status !== DocumentRequest::STATUS_PENDING) {
-            return response()->json([
-                'message' => 'Only pending requests can be acknowledged.',
-            ], 422);
-        }
-
-        $admin = $this->actor($request);
-
-        DB::transaction(function () use ($documentRequest, $admin) {
-            $documentRequest->update([
-                'status'          => DocumentRequest::STATUS_ACKNOWLEDGED,
-                'admin_id' => ($admin instanceof \App\Models\Admin\Admin ? $admin->id : null),
-                'acknowledged_at' => Carbon::now(),
-            ]);
-
-            $teacher = $documentRequest->teacher;
-            if ($teacher) {
-                NotificationService::notify(
-                    $teacher,
-                    Notification::TYPE_DOCUMENT_REQUEST_ACKNOWLEDGED,
-                    'Request Acknowledged',
-                    "Your request for {$documentRequest->document_name} ({$documentRequest->request_code}) has been acknowledged by the administrator.",
-                    [
-                        'request_id'    => $documentRequest->id,
-                        'request_code'  => $documentRequest->request_code,
-                        'document_name' => $documentRequest->document_name,
-                        'link'          => '/document-requests',
-                    ]
-                );
-            }
-        });
-
-        $documentRequest->load(['teacher:id,teacher_id,first_name,middle_name,last_name,suffix,username,position,class_advisory']);
-
-        AuditLogService::log(
-            actor: $this->actor($request),
-            role: AuditLog::ROLE_ADMIN,
-            action: AuditLog::ACT_DOC_REQ_ACKNOWLEDGED,
-            category: AuditLog::CAT_DOC_REQUESTS,
-            description: 'Admin acknowledged document request ' . $documentRequest->request_code . ' (' . $documentRequest->document_name . ') from teacher "' . ($documentRequest->teacher->username ?? 'unknown') . '".',
-            subject: $documentRequest,
-            subjectLabel: $documentRequest->request_code,
-        );
-
-        return response()->json([
-            'message' => 'Request acknowledged successfully.',
-            'request' => $this->formatRequest($documentRequest),
-        ]);
-    }
 
     /**
      * Mark a request as Processing — admin is actively working on it.

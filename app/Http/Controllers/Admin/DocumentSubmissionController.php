@@ -101,13 +101,9 @@ class DocumentSubmissionController extends Controller
 
     public function approve(Request $request, DocumentSubmission $documentSubmission): JsonResponse
     {
-        if (! in_array($documentSubmission->status, [
-            DocumentSubmission::STATUS_SUBMITTED,
-            DocumentSubmission::STATUS_UNDER_REVIEW,
-            DocumentSubmission::STATUS_RESUBMITTED,
-        ], true)) {
+        if ($documentSubmission->status !== DocumentSubmission::STATUS_UNDER_REVIEW) {
             return response()->json([
-                'message' => 'This submission cannot be approved in its current status.',
+                'message' => 'Only submissions marked as Under Review can be approved.',
             ], 422);
         }
 
@@ -205,13 +201,9 @@ class DocumentSubmissionController extends Controller
 
     public function requestRevision(Request $request, DocumentSubmission $documentSubmission): JsonResponse
     {
-        if (! in_array($documentSubmission->status, [
-            DocumentSubmission::STATUS_SUBMITTED,
-            DocumentSubmission::STATUS_UNDER_REVIEW,
-            DocumentSubmission::STATUS_RESUBMITTED,
-        ], true)) {
+        if ($documentSubmission->status !== DocumentSubmission::STATUS_UNDER_REVIEW) {
             return response()->json([
-                'message' => 'This submission cannot be sent for revision in its current status.',
+                'message' => 'Only submissions marked as Under Review can be sent for revision.',
             ], 422);
         }
 

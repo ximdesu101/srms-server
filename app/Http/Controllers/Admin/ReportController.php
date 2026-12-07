@@ -49,7 +49,7 @@ class ReportController extends Controller
                 'staff' => ['total' => 0, 'active' => 0, 'inactive' => 0, 'pending' => 0],
                 'school_records' => ['total' => 0, 'current' => 0, 'archived' => 0],
                 'document_requests' => [
-                    'total' => 0, 'pending' => 0, 'acknowledged' => 0, 'processing' => 0,
+                    'total' => 0, 'pending' => 0, 'processing' => 0,
                     'fulfilled' => 0, 'unavailable' => 0, 'cancelled' => 0,
                 ],
                 'submission_requests' => [
@@ -236,6 +236,46 @@ class ReportController extends Controller
 
         $metrics = $includeSummary ? $this->reports->getSummaryMetrics($from, $to) : null;
         $rows = $this->reports->getExportData($reportType, $filters);
+
+        // For overall summary exports, provide meaningful rows (not an empty detail table).
+        if ($reportType === 'summary' && $metrics) {
+            $rows = [
+                [
+                    'category' => 'Teachers',
+                    'total' => $metrics['teachers']['total'] ?? 0,
+                    'breakdown' => 'Active: ' . ($metrics['teachers']['active'] ?? 0) . ', Inactive: ' . ($metrics['teachers']['inactive'] ?? 0) . ', Pending: ' . ($metrics['teachers']['pending'] ?? 0),
+                ],
+                [
+                    'category' => 'Staff',
+                    'total' => $metrics['staff']['total'] ?? 0,
+                    'breakdown' => 'Active: ' . ($metrics['staff']['active'] ?? 0) . ', Inactive: ' . ($metrics['staff']['inactive'] ?? 0) . ', Pending: ' . ($metrics['staff']['pending'] ?? 0),
+                ],
+                [
+                    'category' => 'School Records',
+                    'total' => $metrics['school_records']['total'] ?? 0,
+                    'breakdown' => 'Current: ' . ($metrics['school_records']['current'] ?? 0) . ', Archived: ' . ($metrics['school_records']['archived'] ?? 0),
+                ],
+                [
+                    'category' => 'Document Requests',
+                    'total' => $metrics['document_requests']['total'] ?? 0,
+                    'breakdown' => 'Pending: ' . ($metrics['document_requests']['pending'] ?? 0)
+                        . ', Processing: ' . ($metrics['document_requests']['processing'] ?? 0)
+                        . ', Fulfilled: ' . ($metrics['document_requests']['fulfilled'] ?? 0)
+                        . ', Unavailable: ' . ($metrics['document_requests']['unavailable'] ?? 0)
+                        . ', Cancelled: ' . ($metrics['document_requests']['cancelled'] ?? 0),
+                ],
+                [
+                    'category' => 'Submission Requests',
+                    'total' => $metrics['submission_requests']['total'] ?? 0,
+                    'breakdown' => 'Requested: ' . ($metrics['submission_requests']['requested'] ?? 0)
+                        . ', Acknowledged: ' . ($metrics['submission_requests']['acknowledged'] ?? 0)
+                        . ', Submitted: ' . ($metrics['submission_requests']['submitted'] ?? 0)
+                        . ', Overdue: ' . ($metrics['submission_requests']['overdue'] ?? 0)
+                        . ', Cancelled: ' . ($metrics['submission_requests']['cancelled'] ?? 0),
+                ],
+            ];
+        }
+
         $title = $this->reportTitle($reportType);
         $periodLabel = $this->periodLabel($from, $to, $request->input('preset', 'all'));
         $generatedAt = now()->format('F j, Y g:i A');

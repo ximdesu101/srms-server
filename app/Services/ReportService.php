@@ -101,13 +101,13 @@ class ReportService
                 'archived' => (int) ($templateCounts[SchoolFormTemplate::STATUS_ARCHIVED]  ?? 0),
             ],
             'document_requests' => [
-                'total'        => $docCounts->sum(),
-                'pending'      => (int) ($docCounts[DocumentRequest::STATUS_PENDING]      ?? 0),
-                'acknowledged' => (int) ($docCounts[DocumentRequest::STATUS_ACKNOWLEDGED] ?? 0),
-                'processing'   => (int) ($docCounts[DocumentRequest::STATUS_PROCESSING]   ?? 0),
-                'fulfilled'    => (int) ($docCounts[DocumentRequest::STATUS_FULFILLED]    ?? 0),
-                'unavailable'  => (int) ($docCounts[DocumentRequest::STATUS_UNAVAILABLE]  ?? 0),
-                'cancelled'    => (int) ($docCounts[DocumentRequest::STATUS_CANCELLED]    ?? 0),
+                'total'       => $docCounts->sum(),
+                'pending'     => (int) ($docCounts[DocumentRequest::STATUS_PENDING]     ?? 0),
+                'processing'  => (int) ($docCounts[DocumentRequest::STATUS_PROCESSING]  ?? 0)
+                    + (int) ($docCounts[DocumentRequest::STATUS_ACKNOWLEDGED] ?? 0),
+                'fulfilled'   => (int) ($docCounts[DocumentRequest::STATUS_FULFILLED]   ?? 0),
+                'unavailable' => (int) ($docCounts[DocumentRequest::STATUS_UNAVAILABLE] ?? 0),
+                'cancelled'   => (int) ($docCounts[DocumentRequest::STATUS_CANCELLED]   ?? 0),
             ],
             'submission_requests' => [
                 'total'        => $subCounts->sum(),
@@ -149,6 +149,7 @@ class ReportService
 
     /**
      * Document request trends over time (grouped by day/week/month).
+     * Returns per-period totals plus a status breakdown for richer visuals.
      */
     public function getRequestTrends(?Carbon $from = null, ?Carbon $to = null, string $groupBy = 'month'): array
     {
@@ -173,15 +174,33 @@ class ReportService
             };
         }
 
+        $pending = DocumentRequest::STATUS_PENDING;
+        $processing = DocumentRequest::STATUS_PROCESSING;
+        $fulfilled = DocumentRequest::STATUS_FULFILLED;
+        $unavailable = DocumentRequest::STATUS_UNAVAILABLE;
+        $cancelled = DocumentRequest::STATUS_CANCELLED;
+        $acknowledged = DocumentRequest::STATUS_ACKNOWLEDGED; // legacy, counted as processing
+
         $rows = $query
-            ->select(DB::raw("{$periodExpr} as period"), DB::raw('count(*) as count'))
+            ->selectRaw("{$periodExpr} as period")
+            ->selectRaw("COUNT(*) as total")
+            ->selectRaw("SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as pending", [$pending])
+            ->selectRaw("SUM(CASE WHEN status IN (?, ?) THEN 1 ELSE 0 END) as processing", [$processing, $acknowledged])
+            ->selectRaw("SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as fulfilled", [$fulfilled])
+            ->selectRaw("SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as unavailable", [$unavailable])
+            ->selectRaw("SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as cancelled", [$cancelled])
             ->groupBy(DB::raw($periodExpr))
             ->orderBy('period')
             ->get();
 
         return $rows->map(fn ($r) => [
-            'period' => $r->period,
-            'count' => (int) $r->count,
+            'period'      => $r->period,
+            'total'       => (int) $r->total,
+            'Pending'     => (int) $r->pending,
+            'Processing'  => (int) $r->processing,
+            'Fulfilled'   => (int) $r->fulfilled,
+            'Unavailable' => (int) $r->unavailable,
+            'Cancelled'   => (int) $r->cancelled,
         ])->toArray();
     }
 
