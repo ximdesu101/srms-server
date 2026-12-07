@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\TeacherController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Auth\AdminAuthController;
 use App\Http\Controllers\Auth\TeacherAuthController;
+use App\Http\Controllers\Teacher\ActivityHistoryController as TeacherActivityHistoryController;
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
 use App\Http\Controllers\Teacher\DocumentRequestController as TeacherDocumentRequestController;
 use App\Http\Controllers\Teacher\NotificationController as TeacherNotificationController;
@@ -173,6 +174,10 @@ Route::prefix('teacher')->group(function () {
         Route::get('/templates/admin-forms', [TeacherTemplateController::class, 'adminFormsSummary']);
         Route::get('/templates/{formCode}', [TeacherTemplateController::class, 'show']);
         Route::get('/templates/{formCode}/download', [TeacherTemplateController::class, 'download']);
+
+        // Activity History (document-transaction activities only)
+        Route::get('/activity-history', [TeacherActivityHistoryController::class, 'index']);
+        Route::get('/activity-history/meta', [TeacherActivityHistoryController::class, 'meta']);
     });
 });
 

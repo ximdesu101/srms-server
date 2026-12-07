@@ -502,6 +502,16 @@ class SubmissionRequestController extends Controller
             return response()->json(['message' => 'Failed to submit document.'], 500);
         }
 
+        AuditLogService::log(
+            actor: $teacher,
+            role: AuditLog::ROLE_TEACHER,
+            action: 'document_submission.direct_submitted',
+            category: AuditLog::CAT_SUBMISSIONS,
+            description: 'Teacher "' . $teacher->username . '" directly submitted a document (' . $request->input('documentName') . ').',
+            subject: $submission,
+            subjectLabel: $submission->submission_code,
+        );
+
         return response()->json([
             'message' => 'Document submitted successfully. It will go through admin verification and approval.',
             'submission' => $this->formatSubmission($submission, true),
