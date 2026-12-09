@@ -87,6 +87,8 @@ class AuditLog extends Model
     public const ACT_DOC_REQ_FULFILLED    = 'document_request.fulfilled';
     public const ACT_DOC_REQ_UNAVAILABLE  = 'document_request.unavailable';
     public const ACT_DOC_REQ_CANCELLED    = 'document_request.cancelled';
+    public const ACT_DOC_REQ_REJECTED     = 'document_request.rejected';
+    public const ACT_DOC_REQ_REVOKED      = 'document_request.revoked';
 
     // School forms
     public const ACT_FORM_UPLOADED    = 'school_form.uploaded';

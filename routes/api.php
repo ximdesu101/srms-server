@@ -189,7 +189,9 @@ Route::prefix('admin/document-requests')->middleware('auth:admin,staff')->group(
     Route::post('/{documentRequest}/processing', [AdminDocumentRequestController::class, 'markProcessing']);
     Route::post('/{documentRequest}/fulfill', [AdminDocumentRequestController::class, 'fulfill']);
     Route::post('/{documentRequest}/unavailable', [AdminDocumentRequestController::class, 'markUnavailable']);
-    Route::post('/{documentRequest}/cancel', [AdminDocumentRequestController::class, 'cancel']);
+    Route::post('/{documentRequest}/revoke', [AdminDocumentRequestController::class, 'revoke']);
+    Route::post('/{documentRequest}/reject', [AdminDocumentRequestController::class, 'reject']);
+    Route::post('/{documentRequest}/cancel', [AdminDocumentRequestController::class, 'cancel']); // backward compat
     Route::get('/{documentRequest}/download', [AdminDocumentRequestController::class, 'download']);
 });
 

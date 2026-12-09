@@ -472,7 +472,7 @@ class SubmissionRequestController extends Controller
     /**
      * Cancel a submission request (admin).
      */
-    public function cancel(SubmissionRequest $submissionRequest): JsonResponse
+    public function cancel(Request $request, SubmissionRequest $submissionRequest): JsonResponse
     {
         if (! in_array($submissionRequest->status, [
             SubmissionRequest::STATUS_DRAFT,
@@ -485,15 +485,37 @@ class SubmissionRequestController extends Controller
             ], 422);
         }
 
+        $actor = $this->actor($request);
+        $role = $this->actorRole($request);
+        $previousStatus = $submissionRequest->status;
+
         $submissionRequest->status = SubmissionRequest::STATUS_CANCELLED;
         $submissionRequest->cancelled_at = Carbon::now();
         $submissionRequest->save();
 
         $submissionRequest->load(['teacher:id,teacher_id,first_name,middle_name,last_name,suffix,username,position,class_advisory,status']);
 
+        // Only notify teacher if the request was already sent to them (not a draft).
+        $teacher = $submissionRequest->teacher;
+        if ($teacher && $previousStatus !== SubmissionRequest::STATUS_DRAFT) {
+            \App\Services\NotificationService::notify(
+                $teacher,
+                \App\Models\Notification::TYPE_SUBMISSION_REQUEST_CANCELLED,
+                'Submission Request Cancelled',
+                'Your submission request ' . $submissionRequest->request_code . ' (' . $submissionRequest->document_name . ') was cancelled by the administrator.',
+                [
+                    'request_id' => $submissionRequest->id,
+                    'request_code' => $submissionRequest->request_code,
+                    'document_code' => $submissionRequest->document_code,
+                    'document_name' => $submissionRequest->document_name,
+                    'link' => '/submission-requests',
+                ]
+            );
+        }
+
         AuditLogService::log(
-            actor: $submissionRequest->admin ?? null,
-            role: AuditLog::ROLE_ADMIN,
+            actor: $actor,
+            role: $role,
             action: AuditLog::ACT_SUBMISSION_REQ_CANCELLED,
             category: AuditLog::CAT_SUBMISSIONS,
             description: 'Submission request ' . $submissionRequest->request_code . ' (' . $submissionRequest->document_name . ') was cancelled.',

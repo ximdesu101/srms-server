@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 class Notification extends Model
 {
     public const TYPE_NEW_SUBMISSION_REQUEST = 'NewSubmissionRequest';
+    public const TYPE_SUBMISSION_REQUEST_CANCELLED = 'SubmissionRequestCancelled';
     public const TYPE_DOCUMENT_SUBMITTED = 'DocumentSubmitted';
     public const TYPE_REVISION_REQUIRED = 'RevisionRequired';
     public const TYPE_DOCUMENT_APPROVED = 'DocumentApproved';
@@ -19,6 +20,8 @@ class Notification extends Model
     public const TYPE_DOCUMENT_REQUEST_PROCESSING   = 'DocumentRequestProcessing';
     public const TYPE_DOCUMENT_REQUEST_FULFILLED    = 'DocumentRequestFulfilled';
     public const TYPE_DOCUMENT_REQUEST_UNAVAILABLE  = 'DocumentRequestUnavailable';
+    public const TYPE_DOCUMENT_REQUEST_REVOKED      = 'DocumentRequestRevoked';
+    public const TYPE_DOCUMENT_REQUEST_REJECTED     = 'DocumentRequestRejected';
 
     protected $fillable = [
         'notifiable_type',

@@ -69,6 +69,7 @@ class DocumentRequestController extends Controller
             $query->whereNotIn('status', [
                 DocumentRequest::STATUS_DRAFT,
                 DocumentRequest::STATUS_CANCELLED,
+                DocumentRequest::STATUS_REJECTED,
             ]);
         }
 
@@ -92,7 +93,11 @@ class DocumentRequestController extends Controller
             ->groupBy('status')
             ->pluck('cnt', 'status');
 
-        $excludedFromTotal = [DocumentRequest::STATUS_DRAFT, DocumentRequest::STATUS_CANCELLED];
+        $excludedFromTotal = [
+            DocumentRequest::STATUS_DRAFT,
+            DocumentRequest::STATUS_CANCELLED,
+            DocumentRequest::STATUS_REJECTED,
+        ];
 
         // "Acknowledged" is merged into "Processing" (legacy records counted as Processing).
         $processing = (int) ($counts[DocumentRequest::STATUS_PROCESSING] ?? 0)
@@ -105,6 +110,7 @@ class DocumentRequestController extends Controller
             'fulfilled'   => (int) ($counts[DocumentRequest::STATUS_FULFILLED]   ?? 0),
             'unavailable' => (int) ($counts[DocumentRequest::STATUS_UNAVAILABLE] ?? 0),
             'cancelled'   => (int) ($counts[DocumentRequest::STATUS_CANCELLED]   ?? 0),
+            'rejected'    => (int) ($counts[DocumentRequest::STATUS_REJECTED]    ?? 0),
         ]);
     }
 
@@ -187,9 +193,10 @@ class DocumentRequestController extends Controller
         if (in_array($documentRequest->status, [
             DocumentRequest::STATUS_FULFILLED,
             DocumentRequest::STATUS_CANCELLED,
+            DocumentRequest::STATUS_REJECTED,
         ], true)) {
             return response()->json([
-                'message' => 'This request has already been fulfilled or cancelled.',
+                'message' => 'This request has already been fulfilled, cancelled, or rejected.',
             ], 422);
         }
 
@@ -299,12 +306,19 @@ class DocumentRequestController extends Controller
      */
     public function markUnavailable(Request $request, DocumentRequest $documentRequest): JsonResponse
     {
+        if ($documentRequest->status === DocumentRequest::STATUS_UNAVAILABLE) {
+            return response()->json([
+                'message' => 'This request is already marked as unavailable.',
+            ], 422);
+        }
+
         if (in_array($documentRequest->status, [
             DocumentRequest::STATUS_FULFILLED,
             DocumentRequest::STATUS_CANCELLED,
+            DocumentRequest::STATUS_REJECTED,
         ], true)) {
             return response()->json([
-                'message' => 'This request has already been fulfilled or cancelled.',
+                'message' => 'This request has already been fulfilled, cancelled, or rejected.',
             ], 422);
         }
 
@@ -367,43 +381,168 @@ class DocumentRequestController extends Controller
     }
 
     /**
-     * Cancel a document request (admin side).
+     * Revoke a fulfilled document request (admin side) when the wrong document was sent.
+     * Returns the request to Processing so the admin can upload the correct document.
      */
-    public function cancel(Request $request, DocumentRequest $documentRequest): JsonResponse
+    public function revoke(Request $request, DocumentRequest $documentRequest): JsonResponse
     {
-        if (in_array($documentRequest->status, [
-            DocumentRequest::STATUS_FULFILLED,
-            DocumentRequest::STATUS_CANCELLED,
-        ], true)) {
+        if ($documentRequest->status !== DocumentRequest::STATUS_FULFILLED) {
             return response()->json([
-                'message' => 'This request cannot be cancelled in its current status.',
+                'message' => 'Only fulfilled requests can be revoked.',
             ], 422);
         }
 
-        $admin = $this->actor($request);
-
-        $documentRequest->update([
-            'status'       => DocumentRequest::STATUS_CANCELLED,
-            'admin_id' => ($admin instanceof \App\Models\Admin\Admin ? $admin->id : null),
-            'cancelled_at' => Carbon::now(),
+        $validator = Validator::make($request->all(), [
+            'reason' => 'required|string|min:5|max:1000',
         ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'A reason is required to revoke a fulfilled request.',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $admin  = $this->actor($request);
+        $reason = $validator->validated()['reason'];
+        $oldPath = $documentRequest->file_path;
+
+        DB::transaction(function () use ($documentRequest, $admin, $reason) {
+            $documentRequest->update([
+                'status'             => DocumentRequest::STATUS_PROCESSING,
+                'admin_id'           => ($admin instanceof \App\Models\Admin\Admin ? $admin->id : null),
+                'admin_message'      => $reason,
+                'file_original_name' => null,
+                'file_stored_name'   => null,
+                'file_path'          => null,
+                'file_mime_type'     => null,
+                'file_size'          => null,
+                'fulfilled_at'       => null,
+                'acknowledged_at'    => $documentRequest->acknowledged_at ?? Carbon::now(),
+            ]);
+
+            $teacher = $documentRequest->teacher;
+            if ($teacher) {
+                NotificationService::notify(
+                    $teacher,
+                    Notification::TYPE_DOCUMENT_REQUEST_REVOKED,
+                    'Document Revoked',
+                    "The document sent for {$documentRequest->document_name} ({$documentRequest->request_code}) was revoked by the administrator. Reason: {$reason}",
+                    [
+                        'request_id'    => $documentRequest->id,
+                        'request_code'  => $documentRequest->request_code,
+                        'document_name' => $documentRequest->document_name,
+                        'admin_message' => $reason,
+                        'link'          => '/document-requests',
+                    ]
+                );
+            }
+        });
+
+        // Remove the wrong file after successful transaction.
+        if ($oldPath) {
+            Storage::disk('public')->delete($oldPath);
+        }
 
         $documentRequest->load(['teacher:id,teacher_id,first_name,middle_name,last_name,suffix,username,position,class_advisory']);
 
         AuditLogService::log(
             actor: $this->actor($request),
             role: AuditLog::ROLE_ADMIN,
-            action: AuditLog::ACT_DOC_REQ_CANCELLED,
+            action: AuditLog::ACT_DOC_REQ_REVOKED,
             category: AuditLog::CAT_DOC_REQUESTS,
-            description: 'Admin cancelled document request ' . $documentRequest->request_code . ' (' . $documentRequest->document_name . ').',
+            description: 'Admin revoked fulfilled document request ' . $documentRequest->request_code . ' (' . $documentRequest->document_name . '). Reason: ' . $reason,
             subject: $documentRequest,
             subjectLabel: $documentRequest->request_code,
+            metadata: ['reason' => $reason],
         );
 
         return response()->json([
-            'message' => 'Request cancelled successfully.',
+            'message' => 'Request revoked and returned to processing.',
             'request' => $this->formatRequest($documentRequest),
         ]);
+    }
+
+    /**
+     * Reject a document request (admin side).
+     */
+    public function reject(Request $request, DocumentRequest $documentRequest): JsonResponse
+    {
+        if (in_array($documentRequest->status, [
+            DocumentRequest::STATUS_FULFILLED,
+            DocumentRequest::STATUS_CANCELLED,
+            DocumentRequest::STATUS_REJECTED,
+        ], true)) {
+            return response()->json([
+                'message' => 'This request cannot be rejected in its current status.',
+            ], 422);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'reason' => 'required|string|min:5|max:1000',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'A reason is required to reject a request.',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $admin  = $this->actor($request);
+        $reason = $validator->validated()['reason'];
+
+        DB::transaction(function () use ($documentRequest, $admin, $reason) {
+            $documentRequest->update([
+                'status'        => DocumentRequest::STATUS_REJECTED,
+                'admin_id'      => ($admin instanceof \App\Models\Admin\Admin ? $admin->id : null),
+                'admin_message' => $reason,
+                'cancelled_at'  => Carbon::now(),
+            ]);
+
+            $teacher = $documentRequest->teacher;
+            if ($teacher) {
+                NotificationService::notify(
+                    $teacher,
+                    Notification::TYPE_DOCUMENT_REQUEST_REJECTED,
+                    'Document Request Rejected',
+                    "Your request for {$documentRequest->document_name} ({$documentRequest->request_code}) was rejected by the administrator. Reason: {$reason}",
+                    [
+                        'request_id'    => $documentRequest->id,
+                        'request_code'  => $documentRequest->request_code,
+                        'document_name' => $documentRequest->document_name,
+                        'admin_message' => $reason,
+                        'link'          => '/document-requests',
+                    ]
+                );
+            }
+        });
+
+        $documentRequest->load(['teacher:id,teacher_id,first_name,middle_name,last_name,suffix,username,position,class_advisory']);
+
+        AuditLogService::log(
+            actor: $this->actor($request),
+            role: AuditLog::ROLE_ADMIN,
+            action: AuditLog::ACT_DOC_REQ_REJECTED,
+            category: AuditLog::CAT_DOC_REQUESTS,
+            description: 'Admin rejected document request ' . $documentRequest->request_code . ' (' . $documentRequest->document_name . '). Reason: ' . $reason,
+            subject: $documentRequest,
+            subjectLabel: $documentRequest->request_code,
+            metadata: ['reason' => $reason],
+        );
+
+        return response()->json([
+            'message' => 'Request rejected successfully.',
+            'request' => $this->formatRequest($documentRequest),
+        ]);
+    }
+
+    /**
+     * Backward-compatible alias (older clients).
+     */
+    public function cancel(Request $request, DocumentRequest $documentRequest): JsonResponse
+    {
+        return $this->reject($request, $documentRequest);
     }
 
     /**

@@ -16,6 +16,7 @@ class DocumentRequest extends Model
     public const STATUS_FULFILLED    = 'Fulfilled';
     public const STATUS_UNAVAILABLE  = 'Unavailable';
     public const STATUS_CANCELLED    = 'Cancelled';
+    public const STATUS_REJECTED     = 'Rejected';
 
     public const STATUSES = [
         self::STATUS_DRAFT,
@@ -24,6 +25,7 @@ class DocumentRequest extends Model
         self::STATUS_FULFILLED,
         self::STATUS_UNAVAILABLE,
         self::STATUS_CANCELLED,
+        self::STATUS_REJECTED,
     ];
 
     public const DOCUMENT_MAP = [
