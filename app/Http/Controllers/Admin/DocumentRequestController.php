@@ -23,13 +23,11 @@ class DocumentRequestController extends Controller
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'application/vnd.ms-excel',
         'application/pdf',
-        'image/jpeg',
-        'image/png',
         'application/msword',
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     ];
 
-    private const ALLOWED_EXTENSIONS = ['xlsx', 'xls', 'pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'];
+    private const ALLOWED_EXTENSIONS = ['xlsx', 'xls', 'pdf', 'doc', 'docx'];
 
     private const MAX_FILE_KB = 10240; // 10 MB
 
@@ -211,11 +209,11 @@ class DocumentRequestController extends Controller
                     }
                     $ext = strtolower($value->getClientOriginalExtension());
                     if (! in_array($ext, self::ALLOWED_EXTENSIONS, true)) {
-                        $fail('Only Excel, PDF, Word, or image files are allowed.');
+                        $fail('Only Excel, Word, or PDF files are allowed.');
                     }
                     $mime = $value->getMimeType();
                     if ($mime && ! in_array($mime, self::ALLOWED_MIMES, true) && $mime !== 'application/octet-stream') {
-                        $fail('Invalid file type.');
+                        $fail('Invalid file type. Only Excel, Word, or PDF files are allowed.');
                     }
                 },
             ],

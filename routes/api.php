@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\MyAuditLogController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DocumentRequestController as AdminDocumentRequestController;
 use App\Http\Controllers\Admin\DocumentSubmissionController;
@@ -14,6 +15,7 @@ use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Auth\AdminAuthController;
 use App\Http\Controllers\Auth\TeacherAuthController;
 use App\Http\Controllers\Teacher\ActivityHistoryController as TeacherActivityHistoryController;
+use App\Http\Controllers\Teacher\AuditLogController as TeacherAuditLogController;
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
 use App\Http\Controllers\Teacher\DocumentRequestController as TeacherDocumentRequestController;
 use App\Http\Controllers\Teacher\NotificationController as TeacherNotificationController;
@@ -36,10 +38,16 @@ Route::prefix('admin')->group(function () {
     });
 });
 
-// Admin audit logs
-Route::prefix('admin/audit-logs')->middleware('auth:admin')->group(function () {
+// Admin audit logs (owner-only for the authenticated admin/staff user)
+Route::prefix('admin/audit-logs')->middleware('auth:admin,staff')->group(function () {
     Route::get('/', [AuditLogController::class, 'index']);
     Route::get('/meta', [AuditLogController::class, 'meta']);
+});
+
+// Alias for owner-only audit logs
+Route::prefix('admin/my-audit-logs')->middleware('auth:admin,staff')->group(function () {
+    Route::get('/', [MyAuditLogController::class, 'index']);
+    Route::get('/meta', [MyAuditLogController::class, 'meta']);
 });
 
 // Admin reports
@@ -175,7 +183,9 @@ Route::prefix('teacher')->group(function () {
         Route::get('/templates/{formCode}', [TeacherTemplateController::class, 'show']);
         Route::get('/templates/{formCode}/download', [TeacherTemplateController::class, 'download']);
 
-        // Activity History (document-transaction activities only)
+        // Audit Logs (owner-only). Keep activity-history aliases for backward compatibility.
+        Route::get('/audit-logs', [TeacherAuditLogController::class, 'index']);
+        Route::get('/audit-logs/meta', [TeacherAuditLogController::class, 'meta']);
         Route::get('/activity-history', [TeacherActivityHistoryController::class, 'index']);
         Route::get('/activity-history/meta', [TeacherActivityHistoryController::class, 'meta']);
     });

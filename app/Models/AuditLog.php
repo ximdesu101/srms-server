@@ -79,6 +79,7 @@ class AuditLog extends Model
     public const ACT_SUBMISSION_REQ_ACKNOWLEDGED = 'submission_request.acknowledged';
     public const ACT_SUBMISSION_REQ_SUBMITTED    = 'submission_request.submitted';
     public const ACT_SUBMISSION_RESUBMITTED      = 'document_submission.resubmitted';
+    public const ACT_SUBMISSION_DIRECT_SUBMITTED = 'document_submission.direct_submitted';
 
     // Document requests (teacher → admin)
     public const ACT_DOC_REQ_CREATED      = 'document_request.created';

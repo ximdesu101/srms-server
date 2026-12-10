@@ -34,12 +34,17 @@ class AuditLogService
         // Derive a display-friendly name from the actor model
         $actorName = null;
         if ($actor) {
-            // Admin: use username; Teacher: use full_name attribute or username
+            // Admin: use username; Teacher/Staff: use full_name attribute or username
             if (method_exists($actor, 'getFullNameAttribute')) {
                 $actorName = $actor->getFullNameAttribute();
             } elseif (isset($actor->username)) {
                 $actorName = $actor->username;
             }
+        }
+
+        // For unauthenticated events (e.g. failed login), preserve attempted username for owner-scoped views.
+        if ($actorName === null && is_array($metadata)) {
+            $actorName = $metadata['attempted_username'] ?? null;
         }
 
         return AuditLog::create([
